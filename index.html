@@ -439,8 +439,32 @@
 
     <!-- COLUNA DE CONTROLES -->
     <aside class="lg:col-span-6 xl:col-span-5 space-y-5 order-2 lg:order-1">
+        <!-- MENU DE ABAS PRINCIPAIS (DEIXA A TELA LIMPA) -->
+      <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+        <button
+          type="button"
+          data-main-tab="tempo"
+          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+        >
+          Tempo
+        </button>
+        <button
+          type="button"
+          data-main-tab="data"
+          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent"
+        >
+          Data
+        </button>
+        <button
+          type="button"
+          data-main-tab="estilo"
+          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent"
+        >
+          Estilo e Cor
+        </button>
+      </div>
       <!-- BLOCO 1: MODOS DE CÁLCULO DE TEMPO -->
-      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div id="mainPanel-tempo" class="main-tab-panel bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -686,7 +710,7 @@
       </div>
 
       <!-- BLOCO 2: DATA INTEGRADA AO RELÓGIO -->
-      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div id="mainPanel-data" class="main-tab-panel hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -763,7 +787,7 @@
       </div>
 
       <!-- BLOCO 3: CORES, FONTES E ESTILO -->
-      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-5">
+      <div id="mainPanel-estilo" class="main-tab-panel hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-5">
         <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
           3. Cores, Fonte e Formato
@@ -2559,7 +2583,10 @@ function getSupportedMimeType() {
             runtime.lastFilename = filename;
             const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
 
-            triggerDownload(blobUrl, filename);
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            if (!isIOS) {
+              triggerDownload(blobUrl, filename);
+            }
 
             resultVideo.src = blobUrl;
             downloadAgainBtn.href = blobUrl;
@@ -2792,6 +2819,21 @@ function getSupportedMimeType() {
       // ==========================================
       // 11. LISTENERS DE CONTROLES
       // ==========================================
+      // Alternar abas principais do painel (Tempo / Data / Estilo)
+      document.querySelectorAll('.main-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.mainTab;
+          document.querySelectorAll('.main-tab-btn').forEach((b) => {
+            const active = b.dataset.mainTab === target;
+            b.className = active
+              ? 'main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+              : 'main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent';
+          });
+          document.querySelectorAll('.main-tab-panel').forEach((panel) => {
+            panel.classList.toggle('hidden', panel.id !== `mainPanel-${target}`);
+          });
+        });
+      });
       document.querySelectorAll('.calc-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           config.mode = btn.dataset.tab;

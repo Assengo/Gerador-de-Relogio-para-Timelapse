@@ -1672,16 +1672,18 @@
         if (!file) return;
         hideStatus();
         stopPreviewAnimation();
-        videoExtractStatus.textContent = `Analisando "${file.name}" localmente...`;
+        videoExtractStatus.textContent = `Carregando "${file.name}"...`;
 
-        // Limpa vídeo anterior da memória, se houver
+        // Limpa vídeo anterior
         if (runtime.bgVideoUrl) {
           URL.revokeObjectURL(runtime.bgVideoUrl);
           runtime.bgVideoUrl = null;
         }
         if (runtime.bgVideo) {
           runtime.bgVideo.pause();
-          runtime.bgVideo.src = '';
+          runtime.bgVideo.removeAttribute('src');
+          runtime.bgVideo.load();
+          if (runtime.bgVideo.parentNode) runtime.bgVideo.parentNode.removeChild(runtime.bgVideo);
           runtime.bgVideo = null;
         }
 
@@ -1690,15 +1692,27 @@
         videoEl.preload = 'auto';
         videoEl.muted = true;
         videoEl.playsInline = true;
+        videoEl.setAttribute('muted', '');
+        videoEl.setAttribute('playsinline', '');
         videoEl.loop = false;
+        // Mantém o vídeo invisível na página para o Safari/Chrome decodificar os quadros
+        videoEl.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;top:-10px;left:-10px;';
+        document.body.appendChild(videoEl);
         videoEl.src = videoUrl;
+        videoEl.load();
 
+        // Usa onloadedmetadata (muito mais confiável no iPhone/Chrome)
         const videoReadyPromise = new Promise((resolve) => {
-          videoEl.onloadeddata = () => {
+          const timer = setTimeout(() => resolve(null), 8000);
+          videoEl.onloadedmetadata = () => {
+            clearTimeout(timer);
             const d = videoEl.duration;
             resolve(isFinite(d) && d > 0 ? d : null);
           };
-          videoEl.onerror = () => resolve(null);
+          videoEl.onerror = () => {
+            clearTimeout(timer);
+            resolve(null);
+          };
         });
 
         const [durationSec, metaDates] = await Promise.all([
@@ -1708,8 +1722,9 @@
 
         if (!durationSec) {
           URL.revokeObjectURL(videoUrl);
-          videoExtractStatus.textContent = 'Não foi possível ler este vídeo.';
-          showStatus('Não foi possível carregar esse vídeo no navegador. Tente um .MP4 ou .MOV compatível.', 'error');
+          if (videoEl.parentNode) videoEl.parentNode.removeChild(videoEl);
+          videoExtractStatus.textContent = 'Formato não suportado por este navegador.';
+          showStatus('Este navegador não conseguiu abrir o vídeo. Se for .MOV do iPhone no Windows, converta para .MP4 ou abra no Safari.', 'error');
           return;
         }
 
@@ -1719,7 +1734,6 @@
         useBgVideoToggle.checked = true;
         bgVideoControls.classList.remove('hidden');
 
-        // Ajusta automaticamente para Vertical ou Horizontal conforme o vídeo
         if (videoEl.videoWidth && videoEl.videoHeight) {
           config.aspect = videoEl.videoWidth > videoEl.videoHeight ? 'horizontal' : 'vertical';
         }
@@ -1742,12 +1756,22 @@
 
         videoExtractStatus.textContent = msg;
         runtime.currentProgress = 0;
-        videoEl.currentTime = 0;
+
+        // Força a decodificação do primeiro quadro para aparecer imediatamente no Preview
+        videoEl.onloadeddata = () => drawFrame(runtime.currentProgress);
+        videoEl.onseeked = () => drawFrame(runtime.currentProgress);
+        try {
+          await videoEl.play();
+          videoEl.pause();
+          videoEl.currentTime = 0.01;
+        } catch (e) {
+          videoEl.currentTime = 0.01;
+        }
+
         syncUIWithConfig();
         persistState();
         showStatus(msg, 'success');
       }
-
       useBgVideoToggle.addEventListener('change', (e) => {
         runtime.useBgVideo = e.target.checked && Boolean(runtime.bgVideo);
         if (!runtime.isPreviewPlaying && !runtime.isRecording) {

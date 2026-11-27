@@ -1699,7 +1699,7 @@
         videoEl.setAttribute('playsinline', '');
         videoEl.loop = false;
         // Mantém o vídeo invisível na página para o Safari/Chrome decodificar os quadros
-        videoEl.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;top:0;left:0;z-index:-1;';
+        videoEl.style.cssText = 'position:fixed;width:160px;height:160px;opacity:0.002;pointer-events:none;bottom:0;right:0;z-index:1;';
         document.body.appendChild(videoEl);
         videoEl.src = videoUrl;
         videoEl.load();
@@ -2264,19 +2264,19 @@
           ctx.restore();
         }
 
-        // Atualiza indicadores do monitor
-        const dur = Math.max(1, Number(config.durationSec) || 1);
-        const elapsedSec = clamped * dur;
-        simulatedClockBadge.textContent = clockText;
-        if (config.showDate) {
-          simulatedDateBadge.textContent = dateText;
-          simulatedDateBadge.classList.remove('hidden');
-        } else {
-          simulatedDateBadge.classList.add('hidden');
-        }
-        previewTimeLabel.textContent = `${elapsedSec.toFixed(2)}s / ${dur.toFixed(2)}s`;
-        scrubberPctLabel.textContent = `${Math.round(clamped * 100)}%`;
+        // Atualiza indicadores do monitor apenas fora da gravação (evita travamentos)
         if (!runtime.isRecording) {
+          const dur = Math.max(1, Number(config.durationSec) || 1);
+          const elapsedSec = clamped * dur;
+          simulatedClockBadge.textContent = clockText;
+          if (config.showDate) {
+            simulatedDateBadge.textContent = dateText;
+            simulatedDateBadge.classList.remove('hidden');
+          } else {
+            simulatedDateBadge.classList.add('hidden');
+          }
+          previewTimeLabel.textContent = `${elapsedSec.toFixed(2)}s / ${dur.toFixed(2)}s`;
+          scrubberPctLabel.textContent = `${Math.round(clamped * 100)}%`;
           previewScrubber.value = Math.round(clamped * 1000);
         }
       }
@@ -2483,9 +2483,9 @@
 
           drawFrame(0);
 
-          // 2. Captura em 30 FPS com bitrate equilibrado (8 Mbps) e sem cortes a cada 250ms
+          // 2. Captura fluida em 30 FPS com bitrate otimizado (5 Mbps)
           const stream = canvas.captureStream(30);
-          const options = { videoBitsPerSecond: 8000000 };
+          const options = { videoBitsPerSecond: 5000000 };
           if (mimeType) options.mimeType = mimeType;
 
           const recorder = new MediaRecorder(stream, options);

@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gerador de Relógio para Timelapse</title>
 
+  <!-- Biblioteca leve para montar o MP4 quadro a quadro (WebCodecs) -->
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
+
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -2495,159 +2498,189 @@ function getSupportedMimeType() {
         runtime.currentProgress = 0;
         drawFrame(0);
       }
-
-      async function startVideoRecording() {
+async function startVideoRecording() {
         hideStatus();
-        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-          showStatus('Seu navegador não suporta exportação direta de vídeo. Use Safari atualizado, Chrome ou Edge.', 'error');
-          return;
-        }
 
-        const mimeType = getSupportedMimeType();
-        if (mimeType === null) {
-          showStatus('Nenhum codec de vídeo compatível foi encontrado neste navegador.', 'error');
+        if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof Mp4Muxer === 'undefined') {
+          showStatus('Seu navegador não suporta renderização WebCodecs. Use Safari (iOS 16.4+), Chrome ou Edge atualizados.', 'error');
           return;
         }
 
         stopPreviewAnimation();
         runtime.isRecording = true;
         runtime.recordingCancelled = false;
-        runtime.recordedChunks = [];
         setControlsDisabled(true);
 
         const useVideo = runtime.useBgVideo && runtime.bgVideo && isFinite(runtime.bgVideo.duration);
         const totalDurationSec = useVideo
           ? runtime.bgVideo.duration
           : Math.max(1, Number(config.durationSec) || 1);
-        const totalDurationMs = totalDurationSec * 1000;
+
+        const fps = 30;
+        const totalFrames = Math.max(1, Math.ceil(totalDurationSec * fps));
 
         recordingProgressBox.classList.remove('hidden');
         recordingProgressBar.style.width = '0%';
-        recordingTimeRemaining.textContent = `Restante: ${Math.ceil(totalDurationSec)}s`;
+        recordingTimeRemaining.textContent = `Renderizando: 0%`;
+
+        let encoder = null;
 
         try {
-          // 1. Prepara o vídeo no início exato (0.00s) antes de começar a gravar
+          // 1. Escolhe o perfil H.264 compatível com o hardware do aparelho (1080p)
+          const codecCandidates = ['avc1.4d0028', 'avc1.640028', 'avc1.420028'];
+          let selectedCodec = null;
+          for (const c of codecCandidates) {
+            const support = await VideoEncoder.isConfigSupported({
+              codec: c,
+              width: canvas.width,
+              height: canvas.height,
+              bitrate: 8000000,
+              framerate: fps,
+            });
+            if (support && support.supported) {
+              selectedCodec = c;
+              break;
+            }
+          }
+
+          if (!selectedCodec) {
+            throw new Error('Codec H.264 1080p não suportado neste navegador.');
+          }
+
+          // 2. Inicializa o empacotador MP4 e o codificador de vídeo
+          const muxer = new Mp4Muxer.Muxer({
+            target: new Mp4Muxer.ArrayBufferTarget(),
+            video: {
+              codec: 'avc',
+              width: canvas.width,
+              height: canvas.height,
+            },
+            fastStart: 'in-memory',
+          });
+
+          encoder = new VideoEncoder({
+            output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+            error: (e) => console.error('Erro no VideoEncoder:', e),
+          });
+
+          encoder.configure({
+            codec: selectedCodec,
+            width: canvas.width,
+            height: canvas.height,
+            bitrate: 8000000, // 8 Mbps Full HD
+            framerate: fps,
+          });
+
           if (useVideo) {
-            runtime.bgVideo.loop = false;
             runtime.bgVideo.pause();
-            if (runtime.bgVideo.currentTime > 0.02) {
-              await new Promise((resolve) => {
-                const t = setTimeout(resolve, 1000);
-                runtime.bgVideo.onseeked = () => {
-                  clearTimeout(t);
-                  runtime.bgVideo.onseeked = null;
-                  resolve();
-                };
-                runtime.bgVideo.currentTime = 0;
-              });
-            }
+            runtime.bgVideo.loop = false;
           }
 
-          drawFrame(0);
-// 2. Máxima qualidade equilibrada para o hardware do iPhone (8 Mbps)
-          const stream = canvas.captureStream(30);
-          const options = { videoBitsPerSecond: 8000000 };
-          if (mimeType) options.mimeType = mimeType;
-
-          const recorder = new MediaRecorder(stream, options);
-          runtime.mediaRecorder = recorder;
-
-          recorder.ondataavailable = (event) => {
-            if (event.data && event.data.size > 0) runtime.recordedChunks.push(event.data);
-          };
-
-          recorder.onerror = () => {
-            finishRecordingCleanup();
-            showStatus('Ocorreu um erro ao gerar o vídeo. Tente novamente.', 'error');
-          };
-
-          recorder.onstop = () => {
-            stream.getTracks().forEach((t) => t.stop());
-
-            if (runtime.recordingCancelled) {
-              finishRecordingCleanup();
-              showStatus('Exportação cancelada.', 'warning');
-              return;
-            }
-
-            const finalMime = recorder.mimeType || mimeType || 'video/webm';
-            const extension = finalMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
-            const blob = new Blob(runtime.recordedChunks, { type: finalMime });
-
-            if (runtime.lastBlobUrl) URL.revokeObjectURL(runtime.lastBlobUrl);
-            const blobUrl = URL.createObjectURL(blob);
-            runtime.lastBlobUrl = blobUrl;
-
-            const filename = buildFilename(extension);
-            runtime.lastBlob = blob;
-            runtime.lastFilename = filename;
-            const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
-
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-            if (!isIOS) {
-              triggerDownload(blobUrl, filename);
-            }
-
-            resultVideo.src = blobUrl;
-            downloadAgainBtn.href = blobUrl;
-            downloadAgainBtn.download = filename;
-            resultMeta.textContent = `${filename} • ${sizeMB} MB • ${extension.toUpperCase()} (${canvas.width}×${canvas.height})`;
-            resultSection.classList.remove('hidden');
-
-            finishRecordingCleanup();
-            showStatus(`Vídeo exportado e baixado como "${filename}"!`, 'success');
-            resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          };
-
-          if (useVideo) {
-            await runtime.bgVideo.play();
-          }
-          recorder.start();
-
-          const startPerf = performance.now();
-          let lastUiUpdate = 0;
-
-          function finishNow() {
-            drawFrame(1);
-            if (useVideo && runtime.bgVideo) runtime.bgVideo.pause();
-            setTimeout(() => {
-              if (recorder.state === 'recording') recorder.stop();
-            }, 150);
+          // Função auxiliar para avançar o vídeo até o tempo exato do frame
+          function seekVideoTo(targetTime) {
+            return new Promise((resolve) => {
+              if (!runtime.bgVideo || Math.abs(runtime.bgVideo.currentTime - targetTime) < 0.002) {
+                resolve();
+                return;
+              }
+              const timeout = setTimeout(() => {
+                runtime.bgVideo.onseeked = null;
+                resolve();
+              }, 1000);
+              runtime.bgVideo.onseeked = () => {
+                clearTimeout(timeout);
+                runtime.bgVideo.onseeked = null;
+                resolve();
+              };
+              runtime.bgVideo.currentTime = targetTime;
+            });
           }
 
-          function updateProgressUI(now, progress) {
-            if (now - lastUiUpdate > 200) {
-              lastUiUpdate = now;
-              const pct = Math.round(progress * 100);
-              const remSec = Math.max(0, Math.ceil(totalDurationSec * (1 - progress)));
-              recordingProgressBar.style.width = `${pct}%`;
-              recordingTimeRemaining.textContent = `Restante: ${remSec}s (${pct}%)`;
-            }
-          }
+          // 3. Loop quadro a quadro (zero frames pulados)
+          const frameDurationUs = Math.round((1 / fps) * 1000000);
 
-          function recordTick(now) {
-            if (!runtime.isRecording || runtime.recordingCancelled) return;
-            const progress = useVideo
-              ? Math.min(1, runtime.bgVideo.currentTime / totalDurationSec)
-              : Math.min(1, (now - startPerf) / totalDurationMs);
-            const finished = useVideo
-              ? runtime.bgVideo.ended || progress >= 0.998
-              : now - startPerf >= totalDurationMs;
+          for (let i = 0; i < totalFrames; i++) {
+            if (runtime.recordingCancelled) break;
+
+            const timeSec = Math.min(totalDurationSec - 0.001, i / fps);
+            const progress = totalFrames > 1 ? i / (totalFrames - 1) : 1;
+
+            if (useVideo) {
+              await seekVideoTo(timeSec);
+            }
 
             drawFrame(progress);
-            updateProgressUI(now, progress);
 
-            if (!finished) {
-              runtime.animFrameId = requestAnimationFrame(recordTick);
-            } else {
-              finishNow();
+            const frame = new VideoFrame(canvas, {
+              timestamp: Math.round((i / fps) * 1000000),
+              duration: frameDurationUs,
+            });
+
+            encoder.encode(frame, { keyFrame: i % 60 === 0 });
+            frame.close();
+
+            // Evita estourar a memória RAM no iPhone
+            if (encoder.encodeQueueSize > 5) {
+              await encoder.flush();
+            }
+
+            // Atualiza a barra de progresso e libera a tela para o botão Cancelar funcionar
+            if (i % 4 === 0 || i === totalFrames - 1) {
+              const pct = Math.round(((i + 1) / totalFrames) * 100);
+              recordingProgressBar.style.width = `${pct}%`;
+              recordingTimeRemaining.textContent = `Renderizando: ${pct}% (${i + 1}/${totalFrames})`;
+              await new Promise((r) => setTimeout(r, 0));
             }
           }
-          runtime.animFrameId = requestAnimationFrame(recordTick);
+
+          if (runtime.recordingCancelled) {
+            if (encoder.state !== 'closed') encoder.close();
+            finishRecordingCleanup();
+            showStatus('Exportação cancelada.', 'warning');
+            return;
+          }
+
+          // 4. Finaliza o arquivo MP4
+          await encoder.flush();
+          encoder.close();
+          muxer.finalize();
+
+          const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+          if (runtime.lastBlobUrl) URL.revokeObjectURL(runtime.lastBlobUrl);
+          const blobUrl = URL.createObjectURL(blob);
+          runtime.lastBlobUrl = blobUrl;
+
+          const filename = buildFilename('mp4');
+          runtime.lastBlob = blob;
+          runtime.lastFilename = filename;
+          const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+
+          const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+          if (!isIOS) {
+            triggerDownload(blobUrl, filename);
+          }
+
+          resultVideo.src = blobUrl;
+          downloadAgainBtn.href = blobUrl;
+          downloadAgainBtn.download = filename;
+          resultMeta.textContent = `${filename} • ${sizeMB} MB • MP4 (${canvas.width}×${canvas.height})`;
+          resultSection.classList.remove('hidden');
+
+          finishRecordingCleanup();
+          showStatus(
+            isIOS
+              ? `Vídeo pronto em Full HD! Toque em "Salvar na Fototeca" abaixo.`
+              : `Vídeo exportado em Full HD como "${filename}"!`,
+            'success'
+          );
+          resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } catch (err) {
           console.error(err);
+          if (encoder && encoder.state !== 'closed') {
+            try { encoder.close(); } catch (_) {}
+          }
           finishRecordingCleanup();
-          showStatus('Não foi possível iniciar a gravação neste navegador.', 'error');
+          showStatus('Erro ao renderizar o vídeo em Full HD. Tente novamente.', 'error');
         }
       }
       generateVideoBtn.addEventListener('click', startVideoRecording);

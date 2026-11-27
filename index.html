@@ -247,6 +247,23 @@
         <span>Escolher Vídeo</span>
         <input id="videoFileInput" type="file" accept="video/quicktime,video/mp4,video/*" class="hidden" />
       </label>
+        </div>
+      <!-- Controle do Vídeo como Fundo (aparece após carregar um vídeo) -->
+    <div id="bgVideoControls" class="hidden rounded-xl bg-emerald-950/30 border border-emerald-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+        <input id="useBgVideoToggle" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+        <span class="text-xs sm:text-sm font-medium text-emerald-200">
+          Usar meu vídeo como fundo (exportar já pronto com o relógio)
+        </span>
+      </label>
+      <button
+        id="removeBgVideoBtn"
+        type="button"
+        class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-red-500/20 text-zinc-300 hover:text-red-300 border border-zinc-700 transition"
+      >
+        Remover vídeo
+      </button>
+    
     </div>
   </section>
 
@@ -1075,6 +1092,9 @@
       let pendingModelAction = null; // 'create' | 'rename' | 'delete'
 
       const runtime = {
+        bgVideo: null,
+        bgVideoUrl: null,
+        useBgVideo: false,
         isPreviewPlaying: false,
         isRecording: false,
         currentProgress: 0,
@@ -1119,6 +1139,9 @@
       const videoDropZone = document.getElementById('videoDropZone');
       const videoFileInput = document.getElementById('videoFileInput');
       const videoExtractStatus = document.getElementById('videoExtractStatus');
+      const bgVideoControls = document.getElementById('bgVideoControls');
+      const useBgVideoToggle = document.getElementById('useBgVideoToggle');
+      const removeBgVideoBtn = document.getElementById('removeBgVideoBtn');
 
       // Tempo e Velocidade
       const startTimeInput = document.getElementById('startTime');
@@ -1648,41 +1671,62 @@
       async function handleVideoFile(file) {
         if (!file) return;
         hideStatus();
+        stopPreviewAnimation();
         videoExtractStatus.textContent = `Analisando "${file.name}" localmente...`;
 
-        const tempUrl = URL.createObjectURL(file);
-        const tempVideo = document.createElement('video');
-        tempVideo.preload = 'metadata';
-        tempVideo.muted = true;
-        tempVideo.src = tempUrl;
+        // Limpa vídeo anterior da memória, se houver
+        if (runtime.bgVideoUrl) {
+          URL.revokeObjectURL(runtime.bgVideoUrl);
+          runtime.bgVideoUrl = null;
+        }
+        if (runtime.bgVideo) {
+          runtime.bgVideo.pause();
+          runtime.bgVideo.src = '';
+          runtime.bgVideo = null;
+        }
 
-        const durationPromise = new Promise((resolve) => {
-          tempVideo.onloadedmetadata = () => {
-            const d = tempVideo.duration;
-            URL.revokeObjectURL(tempUrl);
+        const videoUrl = URL.createObjectURL(file);
+        const videoEl = document.createElement('video');
+        videoEl.preload = 'auto';
+        videoEl.muted = true;
+        videoEl.playsInline = true;
+        videoEl.loop = false;
+        videoEl.src = videoUrl;
+
+        const videoReadyPromise = new Promise((resolve) => {
+          videoEl.onloadeddata = () => {
+            const d = videoEl.duration;
             resolve(isFinite(d) && d > 0 ? d : null);
           };
-          tempVideo.onerror = () => {
-            URL.revokeObjectURL(tempUrl);
-            resolve(null);
-          };
+          videoEl.onerror = () => resolve(null);
         });
 
         const [durationSec, metaDates] = await Promise.all([
-          durationPromise,
+          videoReadyPromise,
           extractTimestampsFromBinary(file),
         ]);
 
         if (!durationSec) {
-          videoExtractStatus.textContent = 'Não foi possível ler a duração deste vídeo.';
-          showStatus('Não foi possível ler os metadados desse arquivo. Tente um .MOV ou .MP4 válido.', 'error');
+          URL.revokeObjectURL(videoUrl);
+          videoExtractStatus.textContent = 'Não foi possível ler este vídeo.';
+          showStatus('Não foi possível carregar esse vídeo no navegador. Tente um .MP4 ou .MOV compatível.', 'error');
           return;
         }
 
-        config.durationSec = Number(Math.max(1, Math.min(300, durationSec)).toFixed(2));
-        let msg = `Duração exata preenchida: ${config.durationSec.toFixed(2)}s.`;
+        runtime.bgVideo = videoEl;
+        runtime.bgVideoUrl = videoUrl;
+        runtime.useBgVideo = true;
+        useBgVideoToggle.checked = true;
+        bgVideoControls.classList.remove('hidden');
 
-        // Sugere data e hora via metadados internos ou lastModified
+        // Ajusta automaticamente para Vertical ou Horizontal conforme o vídeo
+        if (videoEl.videoWidth && videoEl.videoHeight) {
+          config.aspect = videoEl.videoWidth > videoEl.videoHeight ? 'horizontal' : 'vertical';
+        }
+
+        config.durationSec = Number(Math.max(1, Math.min(300, durationSec)).toFixed(2));
+        let msg = `Vídeo carregado como fundo (${config.durationSec.toFixed(2)}s).`;
+
         const refDate = metaDates.length > 0 ? metaDates[0] : file.lastModified ? new Date(file.lastModified) : null;
         if (refDate && !isNaN(refDate.getTime())) {
           const y = refDate.getFullYear();
@@ -1693,14 +1737,40 @@
 
           config.startDate = `${y}-${m}-${d}`;
           config.startTime = `${hh}:${mm}`;
-          msg += ` Sugestão aplicada: ${d}/${m}/${y} às ${hh}:${mm}.`;
+          msg += ` Data/hora sugerida: ${d}/${m}/${y} às ${hh}:${mm}.`;
         }
 
         videoExtractStatus.textContent = msg;
+        runtime.currentProgress = 0;
+        videoEl.currentTime = 0;
         syncUIWithConfig();
         persistState();
         showStatus(msg, 'success');
       }
+
+      useBgVideoToggle.addEventListener('change', (e) => {
+        runtime.useBgVideo = e.target.checked && Boolean(runtime.bgVideo);
+        if (!runtime.isPreviewPlaying && !runtime.isRecording) {
+          drawFrame(runtime.currentProgress);
+        }
+      });
+
+      removeBgVideoBtn.addEventListener('click', () => {
+        stopPreviewAnimation();
+        if (runtime.bgVideo) {
+          runtime.bgVideo.pause();
+          runtime.bgVideo.src = '';
+          runtime.bgVideo = null;
+        }
+        if (runtime.bgVideoUrl) {
+          URL.revokeObjectURL(runtime.bgVideoUrl);
+          runtime.bgVideoUrl = null;
+        }
+        runtime.useBgVideo = false;
+        bgVideoControls.classList.add('hidden');
+        videoExtractStatus.textContent = 'Vídeo removido. Voltando para o fundo colorido sólido.';
+        drawFrame(runtime.currentProgress);
+      });
 
       videoFileInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files[0]) {
@@ -1805,9 +1875,22 @@
 
         ctx.save();
 
-        // 1. Fundo sólido
+        // 1. Fundo: Vídeo carregado OU cor sólida
         ctx.fillStyle = config.bgColor || '#000000';
         ctx.fillRect(0, 0, w, h);
+
+        if (runtime.useBgVideo && runtime.bgVideo && runtime.bgVideo.readyState >= 2) {
+          const vw = runtime.bgVideo.videoWidth;
+          const vh = runtime.bgVideo.videoHeight;
+          if (vw && vh) {
+            const scale = Math.max(w / vw, h / vh);
+            const drawW = vw * scale;
+            const drawH = vh * scale;
+            const offsetX = (w - drawW) / 2;
+            const offsetY = (h - drawH) / 2;
+            ctx.drawImage(runtime.bgVideo, offsetX, offsetY, drawW, drawH);
+          }
+        }
 
         // 2. Tamanho base da fonte
         const hasSeconds = config.showSeconds;
@@ -2175,11 +2258,15 @@
       // ==========================================
       // 9. PLAYER DE PREVIEW E EXPORTAÇÃO (VÍDEO + PNG)
       // ==========================================
+
       function stopPreviewAnimation() {
         runtime.isPreviewPlaying = false;
         if (runtime.animFrameId) {
           cancelAnimationFrame(runtime.animFrameId);
           runtime.animFrameId = null;
+        }
+        if (runtime.bgVideo) {
+          runtime.bgVideo.pause();
         }
         playIcon.classList.remove('hidden');
         pauseIcon.classList.add('hidden');
@@ -2196,10 +2283,22 @@
         const durationMs = Math.max(1, Number(config.durationSec) || 1) * 1000;
         const startPerf = performance.now() - runtime.currentProgress * durationMs;
 
+        if (runtime.useBgVideo && runtime.bgVideo) {
+          const vidDur = runtime.bgVideo.duration || durationMs / 1000;
+          runtime.bgVideo.currentTime = runtime.currentProgress * vidDur;
+          runtime.bgVideo.loop = true;
+          runtime.bgVideo.play().catch(() => {});
+        }
+
         function step(now) {
           if (!runtime.isPreviewPlaying) return;
-          const elapsed = now - startPerf;
-          const progress = (elapsed % durationMs) / durationMs;
+          let progress;
+          if (runtime.useBgVideo && runtime.bgVideo && runtime.bgVideo.duration) {
+            progress = Math.min(1, runtime.bgVideo.currentTime / runtime.bgVideo.duration);
+          } else {
+            const elapsed = now - startPerf;
+            progress = (elapsed % durationMs) / durationMs;
+          }
           runtime.currentProgress = progress;
           drawFrame(progress);
           runtime.animFrameId = requestAnimationFrame(step);
@@ -2222,8 +2321,16 @@
         if (runtime.isRecording) return;
         if (runtime.isPreviewPlaying) stopPreviewAnimation();
         runtime.currentProgress = Number(e.target.value) / 1000;
+        if (runtime.useBgVideo && runtime.bgVideo && runtime.bgVideo.duration) {
+          runtime.bgVideo.currentTime = runtime.currentProgress * runtime.bgVideo.duration;
+          runtime.bgVideo.onseeked = () => {
+            drawFrame(runtime.currentProgress);
+            runtime.bgVideo.onseeked = null;
+          };
+        }
         drawFrame(runtime.currentProgress);
       });
+      
 
       // Download de frame em PNG
       downloadPngBtn.addEventListener('click', () => {
@@ -2293,6 +2400,10 @@
         }
         recordingProgressBox.classList.add('hidden');
         setControlsDisabled(false);
+        if (runtime.bgVideo) {
+          runtime.bgVideo.pause();
+          runtime.bgVideo.currentTime = 0;
+        }
         runtime.currentProgress = 0;
         drawFrame(0);
       }
@@ -2373,7 +2484,11 @@
             showStatus(`Vídeo exportado e baixado como "${filename}"!`, 'success');
             resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           };
-
+          if (runtime.useBgVideo && runtime.bgVideo) {
+            runtime.bgVideo.loop = false;
+            runtime.bgVideo.currentTime = 0;
+            runtime.bgVideo.play().catch(() => {});
+          }
           recorder.start(250);
           const startPerf = performance.now();
 

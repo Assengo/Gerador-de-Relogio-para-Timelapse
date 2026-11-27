@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR" class="dark">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -29,8 +30,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Orbitron:wght@600;700;800&family=Oswald:wght@600;700&family=Playfair+Display:wght@600;700;800&display=swap"
-    rel="stylesheet"
-  />
+    rel="stylesheet" />
 
   <style>
     /* Números alinhados em toda a interface */
@@ -43,13 +43,16 @@
       width: 8px;
       height: 8px;
     }
+
     ::-webkit-scrollbar-track {
       background: #09090b;
     }
+
     ::-webkit-scrollbar-thumb {
       background: #27272a;
       border-radius: 9999px;
     }
+
     ::-webkit-scrollbar-thumb:hover {
       background: #3f3f46;
     }
@@ -75,12 +78,15 @@
     }
   </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
+
+<body
+  class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
   <!-- Cabeçalho -->
   <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+        <div
+          class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
           <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9"></circle>
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3.5 2"></path>
@@ -97,10 +103,8 @@
       </div>
 
       <!-- Indicador discreto de Auto-Save -->
-      <div
-        id="autoSaveIndicator"
-        class="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-full shrink-0 transition"
-      >
+      <div id="autoSaveIndicator"
+        class="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-full shrink-0 transition">
         <span id="autoSaveDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
         <span id="autoSaveText" class="hidden sm:inline">Salvo automaticamente</span>
         <span class="sm:hidden">Salvo</span>
@@ -113,7 +117,8 @@
     <div id="statusBannerInner" class="rounded-xl border px-4 py-3 text-sm flex items-start gap-3">
       <span id="statusBannerIcon" class="mt-0.5 shrink-0"></span>
       <p id="statusBannerText" class="flex-1 leading-relaxed"></p>
-      <button id="closeStatusBanner" type="button" class="text-zinc-400 hover:text-zinc-100 p-1 rounded-lg shrink-0" aria-label="Fechar aviso">
+      <button id="closeStatusBanner" type="button" class="text-zinc-400 hover:text-zinc-100 p-1 rounded-lg shrink-0"
+        aria-label="Fechar aviso">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
         </svg>
@@ -127,86 +132,64 @@
     <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2"
+            viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z">
+            </path>
           </svg>
           <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-200">Meus Modelos</h2>
-          <span id="activeModelBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+          <span id="activeModelBadge"
+            class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
             Ativo
           </span>
         </div>
 
         <!-- Botões de ação de modelos -->
         <div class="flex flex-wrap items-center gap-2">
-          <button
-            id="openNewModelBtn"
-            type="button"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5"
-          >
+          <button id="openNewModelBtn" type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
             </svg>
             <span>Salvar como Novo</span>
           </button>
 
-          <button
-            id="updateModelBtn"
-            type="button"
+          <button id="updateModelBtn" type="button"
             class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition"
-            title="Sobrescreve o modelo selecionado com as configurações atuais"
-          >
+            title="Sobrescreve o modelo selecionado com as configurações atuais">
             Atualizar Modelo
           </button>
 
-          <button
-            id="renameModelBtn"
-            type="button"
-            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
-          >
+          <button id="renameModelBtn" type="button"
+            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
             Renomear
           </button>
 
-          <button
-            id="duplicateModelBtn"
-            type="button"
-            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
-          >
+          <button id="duplicateModelBtn" type="button"
+            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
             Duplicar
           </button>
 
-          <button
-            id="deleteModelBtn"
-            type="button"
-            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 transition"
-          >
+          <button id="deleteModelBtn" type="button"
+            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 transition">
             Excluir
           </button>
         </div>
       </div>
 
       <!-- Formulário inline para Criar / Renomear / Confirmar Exclusão (sem prompt/confirm) -->
-      <div id="modelActionForm" class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+      <div id="modelActionForm"
+        class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <span id="modelActionLabel" class="text-xs font-semibold text-zinc-300 shrink-0">Nome do modelo:</span>
-        <input
-          id="modelNameInput"
-          type="text"
-          maxlength="40"
-          placeholder="Ex: Timelapse Pôr do Sol 30x"
-          class="flex-1 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100"
-        />
+        <input id="modelNameInput" type="text" maxlength="40" placeholder="Ex: Timelapse Pôr do Sol 30x"
+          class="flex-1 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100" />
         <div class="flex items-center gap-2 shrink-0">
-          <button
-            id="confirmModelActionBtn"
-            type="button"
-            class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition"
-          >
+          <button id="confirmModelActionBtn" type="button"
+            class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition">
             Confirmar
           </button>
-          <button
-            id="cancelModelActionBtn"
-            type="button"
-            class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
-          >
+          <button id="cancelModelActionBtn" type="button"
+            class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
             Cancelar
           </button>
         </div>
@@ -217,14 +200,15 @@
     </div>
 
     <!-- 2. LEITOR AUTOMÁTICO DE VÍDEO (.MOV / .MP4) -->
-    <div
-      id="videoDropZone"
-      class="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 transition px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-    >
+    <div id="videoDropZone"
+      class="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 transition px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex items-start sm:items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-zinc-800/90 border border-zinc-700/70 flex items-center justify-center text-cyan-400 shrink-0">
+        <div
+          class="w-9 h-9 rounded-xl bg-zinc-800/90 border border-zinc-700/70 flex items-center justify-center text-cyan-400 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z">
+            </path>
           </svg>
         </div>
         <div class="min-w-0">
@@ -232,38 +216,37 @@
             Leitor Automático de Vídeo (.MOV / .MP4) <span class="text-zinc-500 font-normal">(Opcional)</span>
           </p>
           <p id="videoExtractStatus" class="text-xs text-zinc-400 mt-0.5 leading-snug">
-            Selecione ou arraste seu vídeo do iPhone para preencher a duração exata (ex: 18.53s) e sugerir data/hora automaticamente.
+            Selecione ou arraste seu vídeo do iPhone para preencher a duração exata (ex: 18.53s) e sugerir data/hora
+            automaticamente.
           </p>
         </div>
       </div>
 
-      <label
-        for="videoFileInput"
-        class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 cursor-pointer transition shrink-0"
-      >
+      <label for="videoFileInput"
+        class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 cursor-pointer transition shrink-0">
         <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+          <path stroke-linecap="round" stroke-linejoin="round"
+            d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
         </svg>
         <span>Escolher Vídeo</span>
         <input id="videoFileInput" type="file" accept="video/quicktime,video/mp4,video/*" class="hidden" />
       </label>
-        </div>
-      <!-- Controle do Vídeo como Fundo (aparece após carregar um vídeo) -->
-    <div id="bgVideoControls" class="hidden rounded-xl bg-emerald-950/30 border border-emerald-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    </div>
+    <!-- Controle do Vídeo como Fundo (aparece após carregar um vídeo) -->
+    <div id="bgVideoControls"
+      class="hidden rounded-xl bg-emerald-950/30 border border-emerald-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
       <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-        <input id="useBgVideoToggle" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+        <input id="useBgVideoToggle" type="checkbox" checked
+          class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
         <span class="text-xs sm:text-sm font-medium text-emerald-200">
           Usar meu vídeo como fundo (exportar já pronto com o relógio)
         </span>
       </label>
-      <button
-        id="removeBgVideoBtn"
-        type="button"
-        class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-red-500/20 text-zinc-300 hover:text-red-300 border border-zinc-700 transition"
-      >
+      <button id="removeBgVideoBtn" type="button"
+        class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-red-500/20 text-zinc-300 hover:text-red-300 border border-zinc-700 transition">
         Remover vídeo
       </button>
-    
+
     </div>
   </section>
 
@@ -276,15 +259,18 @@
         <div class="px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-900">
           <div class="flex items-center gap-2">
             <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Preview</span>
-            <span id="resolutionBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700/70">
+            <span id="resolutionBadge"
+              class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700/70">
               1080 × 1920
             </span>
           </div>
           <div class="flex items-center gap-2.5 text-xs tabular-nums">
-            <span id="simulatedDateBadge" class="hidden px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono font-semibold">
+            <span id="simulatedDateBadge"
+              class="hidden px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono font-semibold">
               27/11/2026
             </span>
-            <span id="simulatedClockBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono font-semibold">
+            <span id="simulatedClockBadge"
+              class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono font-semibold">
               20:25
             </span>
             <span id="previewTimeLabel" class="text-zinc-400 font-mono">0.00s / 18.53s</span>
@@ -294,13 +280,9 @@
         <!-- Área do Canvas -->
         <div class="studio-grid p-4 sm:p-6 flex items-center justify-center min-h-[260px] sm:min-h-[380px]">
           <div class="relative flex items-center justify-center w-full">
-            <canvas
-              id="clockCanvas"
-              width="1080"
-              height="1920"
+            <canvas id="clockCanvas" width="1080" height="1920"
               class="max-w-full max-h-[460px] w-auto h-auto rounded-xl shadow-2xl ring-1 ring-zinc-700/80 touch-none cursor-grab active:cursor-grabbing"
-              title="Arraste para mover • Role o mouse ou faça pinça com 2 dedos para redimensionar"
-            ></canvas>
+              title="Arraste para mover • Role o mouse ou faça pinça com 2 dedos para redimensionar"></canvas>
           </div>
         </div>
 
@@ -313,19 +295,14 @@
               <span id="scrubberPctLabel">0%</span>
               <span id="scrubberEndLabel">20:29</span>
             </div>
-            <input
-              id="previewScrubber"
-              type="range"
-              min="0"
-              max="1000"
-              value="0"
+            <input id="previewScrubber" type="range" min="0" max="1000" value="0"
               class="w-full accent-emerald-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
-              aria-label="Linha do tempo do preview"
-            />
+              aria-label="Linha do tempo do preview" />
           </div>
 
           <!-- Painel de Progresso durante a Gravação -->
-          <div id="recordingProgressBox" class="hidden space-y-2 p-3.5 rounded-xl bg-zinc-950 border border-emerald-500/30">
+          <div id="recordingProgressBox"
+            class="hidden space-y-2 p-3.5 rounded-xl bg-zinc-950 border border-emerald-500/30">
             <div class="flex items-center justify-between text-xs sm:text-sm">
               <div class="flex items-center gap-2 font-medium text-emerald-400">
                 <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
@@ -334,19 +311,14 @@
               <span id="recordingTimeRemaining" class="font-mono text-zinc-300 tabular-nums">Restante: 19s</span>
             </div>
             <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
-              <div
-                id="recordingProgressBar"
+              <div id="recordingProgressBar"
                 class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-100"
-                style="width: 0%"
-              ></div>
+                style="width: 0%"></div>
             </div>
             <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
               <span>Mantenha esta aba aberta até o download iniciar.</span>
-              <button
-                id="cancelRecordBtn"
-                type="button"
-                class="text-red-400 hover:text-red-300 font-medium underline underline-offset-2 shrink-0"
-              >
+              <button id="cancelRecordBtn" type="button"
+                class="text-red-400 hover:text-red-300 font-medium underline underline-offset-2 shrink-0">
                 Cancelar
               </button>
             </div>
@@ -354,11 +326,8 @@
 
           <!-- Botões de Ação -->
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <button
-              id="testAnimBtn"
-              type="button"
-              class="sm:col-span-5 py-3 px-4 rounded-xl font-semibold text-sm bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] text-zinc-100 border border-zinc-700 transition flex items-center justify-center gap-2"
-            >
+            <button id="testAnimBtn" type="button"
+              class="sm:col-span-5 py-3 px-4 rounded-xl font-semibold text-sm bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] text-zinc-100 border border-zinc-700 transition flex items-center justify-center gap-2">
               <svg id="playIcon" class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M8 5v14l11-7z"></path>
               </svg>
@@ -368,25 +337,20 @@
               <span id="testAnimLabel">Testar Preview</span>
             </button>
 
-            <button
-              id="generateVideoBtn"
-              type="button"
-              class="sm:col-span-5 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] text-zinc-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button id="generateVideoBtn" type="button"
+              class="sm:col-span-5 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] text-zinc-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16"></path>
               </svg>
               <span>Gerar Vídeo</span>
             </button>
 
-            <button
-              id="downloadPngBtn"
-              type="button"
-              title="Baixar imagem PNG deste frame para testar posicionamento"
-              class="sm:col-span-2 py-3 px-3 rounded-xl font-semibold text-xs bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5"
-            >
+            <button id="downloadPngBtn" type="button" title="Baixar imagem PNG deste frame para testar posicionamento"
+              class="sm:col-span-2 py-3 px-3 rounded-xl font-semibold text-xs bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5">
               <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z">
+                </path>
               </svg>
               <span>PNG</span>
             </button>
@@ -395,10 +359,12 @@
       </div>
 
       <!-- Card de Resultado (aparece após exportar o vídeo) -->
-      <div id="resultSection" class="hidden bg-zinc-900/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+      <div id="resultSection"
+        class="hidden bg-zinc-900/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <div
+              class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
               </svg>
@@ -408,24 +374,19 @@
               <p id="resultMeta" class="text-xs text-zinc-400">Arquivo pronto para download</p>
             </div>
           </div>
-<button
-            id="shareToPhotosBtn"
-            type="button"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-zinc-950 transition shadow-md"
-          >
+          <button id="shareToPhotosBtn" type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-zinc-950 transition shadow-md">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"></path>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"></path>
             </svg>
             Salvar na Fototeca
           </button>
-          <a
-            id="downloadAgainBtn"
-            href="#"
-            download="relogio-timelapse.mp4"
-            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition shadow-md"
-          >
+          <a id="downloadAgainBtn" href="#" download="relogio-timelapse.mp4"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition shadow-md">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"></path>
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"></path>
             </svg>
             Baixar Novamente
           </a>
@@ -439,63 +400,54 @@
 
     <!-- COLUNA DE CONTROLES -->
     <aside class="lg:col-span-6 xl:col-span-5 space-y-5 order-2 lg:order-1">
-        <!-- MENU DE ABAS PRINCIPAIS (DEIXA A TELA LIMPA) -->
+      <!-- MENU DE ABAS PRINCIPAIS (DEIXA A TELA LIMPA) -->
       <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-zinc-900 border border-zinc-800">
-        <button
-          type="button"
-          data-main-tab="tempo"
-          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-        >
+        <button type="button" data-main-tab="tempo"
+          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
           Tempo
         </button>
-        <button
-          type="button"
-          data-main-tab="data"
-          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent"
-        >
+        <button type="button" data-main-tab="data"
+          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent">
           Data
         </button>
-        <button
-          type="button"
-          data-main-tab="estilo"
-          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent"
-        >
+        <button type="button" data-main-tab="estilo"
+          class="main-tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition text-zinc-400 hover:text-zinc-100 border border-transparent">
           Estilo e Cor
         </button>
       </div>
       <!-- BLOCO 1: MODOS DE CÁLCULO DE TEMPO -->
-      <div id="mainPanel-tempo" class="main-tab-panel bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div id="mainPanel-tempo"
+        class="main-tab-panel bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             1. Tempo e Velocidade
           </h2>
         </div>
+        <!-- Tipo de Exibição: Relógio vs Cronômetro -->
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-display-type="clock"
+            class="display-type-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300">
+            Relógio (Hora do dia)
+          </button>
+          <button type="button" data-display-type="stopwatch"
+            class="display-type-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+            Cronômetro (Do Zero)
+          </button>
+        </div>
 
         <!-- Seletor de 3 Abas -->
         <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800/90" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            data-tab="iphone"
-            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-          >
+          <button type="button" role="tab" data-tab="iphone"
+            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
             iPhone / Vel.
           </button>
-          <button
-            type="button"
-            role="tab"
-            data-tab="manual"
-            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent"
-          >
+          <button type="button" role="tab" data-tab="manual"
+            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent">
             Inicial + Final
           </button>
-          <button
-            type="button"
-            role="tab"
-            data-tab="elapsed"
-            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent"
-          >
+          <button type="button" role="tab" data-tab="elapsed"
+            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent">
             Tempo Gravado
           </button>
         </div>
@@ -504,26 +456,15 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <label for="startTime" class="block text-xs font-medium text-zinc-400">Hora Inicial</label>
-            <input
-              id="startTime"
-              type="time"
-              value="20:25"
-              class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
-            />
+            <input id="startTime" type="time" value="20:25"
+              class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums" />
           </div>
 
           <div class="space-y-1.5">
             <label for="durationInput" class="block text-xs font-medium text-zinc-400">Duração do Vídeo (seg)</label>
             <div class="relative">
-              <input
-                id="durationInput"
-                type="number"
-                min="1"
-                max="300"
-                step="0.01"
-                value="18.53"
-                class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
-              />
+              <input id="durationInput" type="number" min="1" max="300" step="0.01" value="18.53"
+                class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums" />
               <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 font-mono">s</span>
             </div>
           </div>
@@ -535,10 +476,8 @@
             <label for="iphoneSpeedSelect" class="block text-xs font-medium text-zinc-400">
               Velocidade do Timelapse
             </label>
-            <select
-              id="iphoneSpeedSelect"
-              class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer"
-            >
+            <select id="iphoneSpeedSelect"
+              class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer">
               <option value="15" selected>15x — iPhone (2s de vídeo = 30s reais)</option>
               <option value="30">30x — iPhone (2s de vídeo = 1 min real)</option>
               <option value="60">60x — iPhone (1s de vídeo = 1 min real)</option>
@@ -553,43 +492,31 @@
           <div id="calibrationBox" class="hidden rounded-xl bg-zinc-950 border border-cyan-500/30 p-3.5 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-semibold text-cyan-300">Calibração por Teste Real</span>
-              <span id="calibrationResultBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+              <span id="calibrationResultBadge"
+                class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
                 15x
               </span>
             </div>
             <p class="text-[11px] text-zinc-400 leading-relaxed">
-              Informe quanto tempo real passou para um trecho do seu vídeo (ex: 2s de vídeo = 30 segundos ou 1 minuto real):
+              Informe quanto tempo real passou para um trecho do seu vídeo (ex: 2s de vídeo = 30 segundos ou 1 minuto
+              real):
             </p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="space-y-1">
                 <label for="calibVideoSec" class="block text-[11px] text-zinc-400">A cada (seg de vídeo)</label>
                 <div class="relative">
-                  <input
-                    id="calibVideoSec"
-                    type="number"
-                    min="0.1"
-                    step="0.1"
-                    value="2"
-                    class="w-full pl-3 pr-8 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs font-mono text-zinc-100 tabular-nums"
-                  />
+                  <input id="calibVideoSec" type="number" min="0.1" step="0.1" value="2"
+                    class="w-full pl-3 pr-8 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs font-mono text-zinc-100 tabular-nums" />
                   <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-zinc-500 font-mono">s</span>
                 </div>
               </div>
               <div class="space-y-1">
                 <label for="calibRealVal" class="block text-[11px] text-zinc-400">Equivale a (tempo real)</label>
                 <div class="flex gap-1.5">
-                  <input
-                    id="calibRealVal"
-                    type="number"
-                    min="0.1"
-                    step="0.5"
-                    value="30"
-                    class="w-full px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs font-mono text-zinc-100 tabular-nums"
-                  />
-                  <select
-                    id="calibRealUnit"
-                    class="px-2 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs text-zinc-200 cursor-pointer"
-                  >
+                  <input id="calibRealVal" type="number" min="0.1" step="0.5" value="30"
+                    class="w-full px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs font-mono text-zinc-100 tabular-nums" />
+                  <select id="calibRealUnit"
+                    class="px-2 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs text-zinc-200 cursor-pointer">
                     <option value="seconds">seg</option>
                     <option value="minutes">min</option>
                   </select>
@@ -603,20 +530,13 @@
         <div id="tabPanel-manual" class="tab-panel hidden space-y-3 pt-1">
           <div class="flex items-center justify-between gap-2">
             <label for="manualEndTime" class="text-xs font-medium text-zinc-400">Hora Final</label>
-            <button
-              id="manual24hBtn"
-              type="button"
-              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-zinc-700 transition"
-            >
+            <button id="manual24hBtn" type="button"
+              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-zinc-700 transition">
               24 horas completas
             </button>
           </div>
-          <input
-            id="manualEndTime"
-            type="time"
-            value="06:00"
-            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
-          />
+          <input id="manualEndTime" type="time" value="06:00"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums" />
           <p class="text-[11px] text-zinc-500">
             Se a hora final for menor ou igual à inicial, o relógio vira a meia-noite automaticamente.
           </p>
@@ -626,11 +546,8 @@
         <div id="tabPanel-elapsed" class="tab-panel hidden space-y-3 pt-1">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-zinc-400">Tempo Real Gravado</span>
-            <button
-              id="elapsed24hBtn"
-              type="button"
-              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-zinc-700 transition"
-            >
+            <button id="elapsed24hBtn" type="button"
+              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-zinc-700 transition">
               Atalho: 24 horas
             </button>
           </div>
@@ -638,28 +555,16 @@
             <div class="space-y-1">
               <label for="elapsedHours" class="block text-[11px] text-zinc-500">Horas gravadas</label>
               <div class="relative">
-                <input
-                  id="elapsedHours"
-                  type="number"
-                  min="0"
-                  max="72"
-                  value="3"
-                  class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
-                />
+                <input id="elapsedHours" type="number" min="0" max="72" value="3"
+                  class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums" />
                 <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 font-mono">h</span>
               </div>
             </div>
             <div class="space-y-1">
               <label for="elapsedMinutes" class="block text-[11px] text-zinc-500">Minutos gravados</label>
               <div class="relative">
-                <input
-                  id="elapsedMinutes"
-                  type="number"
-                  min="0"
-                  max="59"
-                  value="30"
-                  class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
-                />
+                <input id="elapsedMinutes" type="number" min="0" max="59" value="30"
+                  class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums" />
                 <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 font-mono">min</span>
               </div>
             </div>
@@ -670,47 +575,49 @@
         <div class="rounded-xl bg-zinc-950 border border-emerald-500/30 p-3.5 grid grid-cols-2 gap-3">
           <div class="space-y-0.5">
             <span class="block text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Tempo Gravado</span>
-            <span id="summaryRealTime" class="block text-sm sm:text-base font-bold text-zinc-100 font-mono tabular-nums">4 min 38 s</span>
+            <span id="summaryRealTime"
+              class="block text-sm sm:text-base font-bold text-zinc-100 font-mono tabular-nums">4 min 38 s</span>
             <span id="summarySpeedEquiv" class="block text-[11px] text-cyan-400 font-mono">Velocidade: 15x</span>
           </div>
           <div class="space-y-0.5 border-l border-zinc-800 pl-3">
             <span class="block text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Hora Final</span>
             <div class="flex items-baseline gap-1.5 flex-wrap">
-              <span id="summaryEndTime" class="text-base sm:text-lg font-extrabold text-emerald-400 font-mono tabular-nums">20:29</span>
-              <span id="summaryNextDayBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">+1 dia</span>
+              <span id="summaryEndTime"
+                class="text-base sm:text-lg font-extrabold text-emerald-400 font-mono tabular-nums">20:29</span>
+              <span id="summaryNextDayBadge"
+                class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">+1
+                dia</span>
             </div>
-            <span id="summaryVideoDuration" class="block text-[11px] text-zinc-500 font-mono tabular-nums">Vídeo: 18.53s</span>
+            <span id="summaryVideoDuration" class="block text-[11px] text-zinc-500 font-mono tabular-nums">Vídeo:
+              18.53s</span>
           </div>
         </div>
 
         <!-- Formato 24h / 12h e Segundos -->
         <div class="pt-2 border-t border-zinc-800/80 space-y-2.5">
           <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              data-format="24h"
-              class="format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
-            >
+            <button type="button" data-format="24h"
+              class="format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
               Formato 24h
             </button>
-            <button
-              type="button"
-              data-format="12h"
-              class="format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
-            >
+            <button type="button" data-format="12h"
+              class="format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
               Formato 12h (AM/PM)
             </button>
           </div>
 
-          <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
-            <span class="text-xs font-medium text-zinc-300">Mostrar segundos (<span class="font-mono text-zinc-400">HH:MM:SS</span>)</span>
+          <label
+            class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
+            <span class="text-xs font-medium text-zinc-300">Mostrar segundos (<span
+                class="font-mono text-zinc-400">HH:MM:SS</span>)</span>
             <input id="showSeconds" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
           </label>
         </div>
       </div>
 
       <!-- BLOCO 2: DATA INTEGRADA AO RELÓGIO -->
-      <div id="mainPanel-data" class="main-tab-panel hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div id="mainPanel-data"
+        class="main-tab-panel hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -726,19 +633,14 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1.5">
               <label for="startDateInput" class="block text-xs font-medium text-zinc-400">Data Inicial</label>
-              <input
-                id="startDateInput"
-                type="date"
-                class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-xs sm:text-sm"
-              />
+              <input id="startDateInput" type="date"
+                class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-xs sm:text-sm" />
             </div>
 
             <div class="space-y-1.5">
               <label for="dateFormatSelect" class="block text-xs font-medium text-zinc-400">Formato da Data</label>
-              <select
-                id="dateFormatSelect"
-                class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer"
-              >
+              <select id="dateFormatSelect"
+                class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer">
                 <option value="DD/MM/AAAA">DD/MM/AAAA (27/11/2026)</option>
                 <option value="DD MMM AAAA">DD MMM AAAA (27 NOV 2026)</option>
                 <option value="DD MMM">DD MMM (27 NOV)</option>
@@ -752,13 +654,16 @@
           <div class="space-y-1.5">
             <span class="block text-xs font-medium text-zinc-400">Posição da Data</span>
             <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-datepos="above" class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+              <button type="button" data-datepos="above"
+                class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
                 Acima da hora
               </button>
-              <button type="button" data-datepos="below" class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              <button type="button" data-datepos="below"
+                class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
                 Abaixo da hora
               </button>
-              <button type="button" data-datepos="side" class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              <button type="button" data-datepos="side"
+                class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
                 Ao lado
               </button>
             </div>
@@ -767,27 +672,25 @@
           <!-- Tamanho relativo da Data -->
           <div class="space-y-1.5">
             <div class="flex items-center justify-between">
-              <label for="dateScaleRange" class="text-xs font-medium text-zinc-400">Tamanho da Data (em relação à hora)</label>
+              <label for="dateScaleRange" class="text-xs font-medium text-zinc-400">Tamanho da Data (em relação à
+                hora)</label>
               <span id="dateScaleValue" class="text-xs font-mono text-zinc-300 tabular-nums">40%</span>
             </div>
-            <input
-              id="dateScaleRange"
-              type="range"
-              min="22"
-              max="85"
-              value="40"
-              class="w-full accent-amber-400 cursor-pointer"
-            />
+            <input id="dateScaleRange" type="range" min="22" max="85" value="40"
+              class="w-full accent-amber-400 cursor-pointer" />
           </div>
 
-          <p class="text-[11px] text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-            Virada automática ativada: se o relógio passar de 00:00 durante o vídeo, a data avança para o dia seguinte em tempo real.
+          <p
+            class="text-[11px] text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+            Virada automática ativada: se o relógio passar de 00:00 durante o vídeo, a data avança para o dia seguinte
+            em tempo real.
           </p>
         </div>
       </div>
 
       <!-- BLOCO 3: CORES, FONTES E ESTILO -->
-      <div id="mainPanel-estilo" class="main-tab-panel hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-5">
+      <div id="mainPanel-estilo"
+        class="main-tab-panel hidden bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-5">
         <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
           3. Cores, Fonte e Formato
@@ -797,19 +700,13 @@
         <div class="space-y-1.5">
           <span class="block text-xs font-medium text-zinc-400">Formato do Vídeo</span>
           <div class="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              data-aspect="vertical"
-              class="aspect-btn p-2.5 rounded-xl text-left border transition bg-emerald-500/15 border-emerald-500/50 text-zinc-100"
-            >
+            <button type="button" data-aspect="vertical"
+              class="aspect-btn p-2.5 rounded-xl text-left border transition bg-emerald-500/15 border-emerald-500/50 text-zinc-100">
               <span class="block text-xs font-semibold">Vertical 9:16 (TikTok / Reels)</span>
               <span class="block text-[10px] font-mono text-zinc-400 mt-0.5">1080 × 1920 Full HD</span>
             </button>
-            <button
-              type="button"
-              data-aspect="horizontal"
-              class="aspect-btn p-2.5 rounded-xl text-left border transition bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700"
-            >
+            <button type="button" data-aspect="horizontal"
+              class="aspect-btn p-2.5 rounded-xl text-left border transition bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700">
               <span class="block text-xs font-semibold">Horizontal 16:9 (YouTube)</span>
               <span class="block text-[10px] font-mono text-zinc-400 mt-0.5">1920 × 1080 Full HD</span>
             </button>
@@ -821,37 +718,45 @@
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-medium text-zinc-400">Cor do Fundo</span>
             <div class="flex items-center gap-1.5">
-              <input
-                id="bgHexInput"
-                type="text"
-                maxlength="7"
-                value="#000000"
+              <input id="bgHexInput" type="text" maxlength="7" value="#000000"
                 class="w-20 px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs font-mono uppercase text-zinc-200 text-center"
-                aria-label="Código HEX do fundo"
-              />
-              <input
-                id="bgColorPicker"
-                type="color"
-                value="#000000"
+                aria-label="Código HEX do fundo" />
+              <input id="bgColorPicker" type="color" value="#000000"
                 class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5"
-                title="Escolher qualquer cor de fundo"
-              />
+                title="Escolher qualquer cor de fundo" />
             </div>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" data-bg="#000000" class="bg-swatch w-8 h-8 rounded-lg bg-[#000000] border-2 border-emerald-400 shadow" title="Preto (#000000 - Mesclagem Tela)"></button>
-            <button type="button" data-bg="#FFFFFF" class="bg-swatch w-8 h-8 rounded-lg bg-[#FFFFFF] border-2 border-zinc-600 hover:scale-105 transition" title="Branco (#FFFFFF - Mesclagem Multiplicar)"></button>
-            <button type="button" data-bg="#00FF00" class="bg-swatch w-8 h-8 rounded-lg bg-[#00FF00] border-2 border-transparent hover:scale-105 transition" title="Verde Chroma (#00FF00)"></button>
-            <button type="button" data-bg="#0000FF" class="bg-swatch w-8 h-8 rounded-lg bg-[#0000FF] border-2 border-transparent hover:scale-105 transition" title="Azul Chroma (#0000FF)"></button>
-            <button type="button" data-bg="#18181B" class="bg-swatch w-8 h-8 rounded-lg bg-[#18181B] border-2 border-zinc-600 hover:scale-105 transition" title="Cinza Escuro (#18181B)"></button>
-            <button type="button" data-bg="#1E1B4B" class="bg-swatch w-8 h-8 rounded-lg bg-[#1E1B4B] border-2 border-zinc-700 hover:scale-105 transition" title="Roxo Escuro (#1E1B4B)"></button>
-            <button type="button" data-bg="#FF007F" class="bg-swatch w-8 h-8 rounded-lg bg-[#FF007F] border-2 border-transparent hover:scale-105 transition" title="Rosa (#FF007F)"></button>
+            <button type="button" data-bg="#000000"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#000000] border-2 border-emerald-400 shadow"
+              title="Preto (#000000 - Mesclagem Tela)"></button>
+            <button type="button" data-bg="#FFFFFF"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#FFFFFF] border-2 border-zinc-600 hover:scale-105 transition"
+              title="Branco (#FFFFFF - Mesclagem Multiplicar)"></button>
+            <button type="button" data-bg="#00FF00"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#00FF00] border-2 border-transparent hover:scale-105 transition"
+              title="Verde Chroma (#00FF00)"></button>
+            <button type="button" data-bg="#0000FF"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#0000FF] border-2 border-transparent hover:scale-105 transition"
+              title="Azul Chroma (#0000FF)"></button>
+            <button type="button" data-bg="#18181B"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#18181B] border-2 border-zinc-600 hover:scale-105 transition"
+              title="Cinza Escuro (#18181B)"></button>
+            <button type="button" data-bg="#1E1B4B"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#1E1B4B] border-2 border-zinc-700 hover:scale-105 transition"
+              title="Roxo Escuro (#1E1B4B)"></button>
+            <button type="button" data-bg="#FF007F"
+              class="bg-swatch w-8 h-8 rounded-lg bg-[#FF007F] border-2 border-transparent hover:scale-105 transition"
+              title="Rosa (#FF007F)"></button>
           </div>
 
           <!-- Dica Dinâmica VN / CapCut -->
-          <div id="bgTipBox" class="rounded-xl bg-zinc-950/80 border border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
-            <strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo <strong>Preto</strong>, use <strong>Mesclagem &gt; Tela (Screen)</strong> ou <strong>Filtrar</strong> para deixar o fundo invisível mantendo a qualidade original.
+          <div id="bgTipBox"
+            class="rounded-xl bg-zinc-950/80 border border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
+            <strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo <strong>Preto</strong>, use
+            <strong>Mesclagem &gt; Tela (Screen)</strong> ou <strong>Filtrar</strong> para deixar o fundo invisível
+            mantendo a qualidade original.
           </div>
         </div>
 
@@ -861,33 +766,54 @@
             <span class="text-xs font-medium text-zinc-400">Cor da Hora</span>
             <div class="flex items-center gap-2">
               <span id="colorHexLabel" class="text-xs font-mono text-zinc-400 uppercase">#FFFFFF</span>
-              <input id="textColorPicker" type="color" value="#FFFFFF" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" title="Cor livre para a hora" />
+              <input id="textColorPicker" type="color" value="#FFFFFF"
+                class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5"
+                title="Cor livre para a hora" />
             </div>
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" data-color="#FFFFFF" class="color-swatch w-7 h-7 rounded-lg bg-[#FFFFFF] border-2 border-emerald-400 shadow" title="Branco"></button>
-            <button type="button" data-color="#000000" class="color-swatch w-7 h-7 rounded-lg bg-[#000000] border-2 border-zinc-600 hover:scale-105 transition" title="Preto"></button>
-            <button type="button" data-color="#FACC15" class="color-swatch w-7 h-7 rounded-lg bg-[#FACC15] border-2 border-transparent hover:scale-105 transition" title="Amarelo / Âmbar"></button>
-            <button type="button" data-color="#EF4444" class="color-swatch w-7 h-7 rounded-lg bg-[#EF4444] border-2 border-transparent hover:scale-105 transition" title="Vermelho LED"></button>
-            <button type="button" data-color="#4ADE80" class="color-swatch w-7 h-7 rounded-lg bg-[#4ADE80] border-2 border-transparent hover:scale-105 transition" title="Verde Neon"></button>
-            <button type="button" data-color="#22D3EE" class="color-swatch w-7 h-7 rounded-lg bg-[#22D3EE] border-2 border-transparent hover:scale-105 transition" title="Ciano"></button>
-            <button type="button" data-color="#FB923C" class="color-swatch w-7 h-7 rounded-lg bg-[#FB923C] border-2 border-transparent hover:scale-105 transition" title="Laranja"></button>
-            <button type="button" data-color="#F472B6" class="color-swatch w-7 h-7 rounded-lg bg-[#F472B6] border-2 border-transparent hover:scale-105 transition" title="Rosa"></button>
+            <button type="button" data-color="#FFFFFF"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#FFFFFF] border-2 border-emerald-400 shadow"
+              title="Branco"></button>
+            <button type="button" data-color="#000000"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#000000] border-2 border-zinc-600 hover:scale-105 transition"
+              title="Preto"></button>
+            <button type="button" data-color="#FACC15"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#FACC15] border-2 border-transparent hover:scale-105 transition"
+              title="Amarelo / Âmbar"></button>
+            <button type="button" data-color="#EF4444"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#EF4444] border-2 border-transparent hover:scale-105 transition"
+              title="Vermelho LED"></button>
+            <button type="button" data-color="#4ADE80"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#4ADE80] border-2 border-transparent hover:scale-105 transition"
+              title="Verde Neon"></button>
+            <button type="button" data-color="#22D3EE"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#22D3EE] border-2 border-transparent hover:scale-105 transition"
+              title="Ciano"></button>
+            <button type="button" data-color="#FB923C"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#FB923C] border-2 border-transparent hover:scale-105 transition"
+              title="Laranja"></button>
+            <button type="button" data-color="#F472B6"
+              class="color-swatch w-7 h-7 rounded-lg bg-[#F472B6] border-2 border-transparent hover:scale-105 transition"
+              title="Rosa"></button>
           </div>
 
           <!-- Checkbox Cor diferente para a data -->
           <div class="pt-1 space-y-2">
-            <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
+            <label
+              class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
               <span class="text-xs font-medium text-zinc-300">Usar cor diferente para a data</span>
               <input id="useCustomDateColor" type="checkbox" class="w-4 h-4 rounded accent-cyan-400 cursor-pointer" />
             </label>
 
-            <div id="customDateColorRow" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
+            <div id="customDateColorRow"
+              class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
               <span class="text-xs text-zinc-400">Cor da Data</span>
               <div class="flex items-center gap-2">
                 <span id="dateColorHexLabel" class="text-xs font-mono text-zinc-300 uppercase">#22D3EE</span>
-                <input id="dateColorPicker" type="color" value="#22D3EE" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+                <input id="dateColorPicker" type="color" value="#22D3EE"
+                  class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
               </div>
             </div>
           </div>
@@ -896,10 +822,8 @@
         <!-- ESTILO DA FONTE -->
         <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
           <label for="fontStyle" class="block text-xs font-medium text-zinc-400">Estilo da Fonte</label>
-          <select
-            id="fontStyle"
-            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100 cursor-pointer"
-          >
+          <select id="fontStyle"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100 cursor-pointer">
             <option value="minimal">Minimalista (Inter Sans)</option>
             <option value="digital" selected>Digital Moderna (JetBrains Mono)</option>
             <option value="retro">Retrô LED (Painel 7 Segmentos)</option>
@@ -912,39 +836,43 @@
         <div class="space-y-2">
           <span class="block text-xs font-medium text-zinc-400">Efeito de Destaque no Texto</span>
           <div class="grid grid-cols-4 gap-1.5">
-            <button type="button" data-effect="none" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+            <button type="button" data-effect="none"
+              class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
               Nenhum
             </button>
-            <button type="button" data-effect="shadow" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+            <button type="button" data-effect="shadow"
+              class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
               Sombra
             </button>
-            <button type="button" data-effect="glow" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+            <button type="button" data-effect="glow"
+              class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
               Neon
             </button>
-            <button type="button" data-effect="stroke" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+            <button type="button" data-effect="stroke"
+              class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
               Contorno
             </button>
           </div>
 
-          <div id="strokeConfigRow" class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
+          <div id="strokeConfigRow"
+            class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
             <span class="text-xs text-zinc-400">Cor do Contorno</span>
             <div class="flex items-center gap-2">
               <span id="strokeColorLabel" class="text-xs font-mono text-zinc-300 uppercase">#000000</span>
-              <input id="strokeColorPicker" type="color" value="#000000" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+              <input id="strokeColorPicker" type="color" value="#000000"
+                class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
             </div>
           </div>
         </div>
 
         <!-- TAMANHO DO TEXTO E POSIÇÃO VERTICAL -->
-         <!-- ESTILO DE PLAQUINHA / STICKER -->
+        <!-- ESTILO DE PLAQUINHA / STICKER -->
         <div class="space-y-2 pt-2 border-t border-zinc-800/80">
           <label for="badgeStyleSelect" class="block text-xs font-medium text-zinc-400">
             Estilo de Plaquinha / Sticker
           </label>
-          <select
-            id="badgeStyleSelect"
-            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100 cursor-pointer"
-          >
+          <select id="badgeStyleSelect"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100 cursor-pointer">
             <option value="none" selected>Nenhum (Texto solto)</option>
             <option value="instagram">Instagram Stories (Cartão arredondado)</option>
             <option value="whatsapp">WhatsApp (Pílula compacta)</option>
@@ -953,11 +881,13 @@
             <option value="analog">Relógio Analógico (Ponteiros)</option>
           </select>
 
-          <div id="badgeConfigRow" class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
+          <div id="badgeConfigRow"
+            class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
             <span class="text-xs text-zinc-400">Cor da Plaquinha</span>
             <div class="flex items-center gap-2">
               <span id="badgeColorLabel" class="text-xs font-mono text-zinc-300 uppercase">#18181B</span>
-              <input id="badgeColorPicker" type="color" value="#18181B" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+              <input id="badgeColorPicker" type="color" value="#18181B"
+                class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
             </div>
           </div>
         </div>
@@ -967,26 +897,23 @@
               <label for="fontSizeRange" class="text-xs font-medium text-zinc-400">Tamanho do Texto</label>
               <span id="fontSizeValue" class="text-xs font-mono text-zinc-300 tabular-nums">100%</span>
             </div>
-            <input
-              id="fontSizeRange"
-              type="range"
-              min="20"
-              max="145"
-              value="100"
-              class="w-full accent-cyan-400 cursor-pointer"
-            />
+            <input id="fontSizeRange" type="range" min="20" max="145" value="100"
+              class="w-full accent-cyan-400 cursor-pointer" />
           </div>
 
           <div class="space-y-1.5">
             <span class="block text-xs font-medium text-zinc-400">Posição Vertical</span>
             <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-pos="top" class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              <button type="button" data-pos="top"
+                class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
                 Topo
               </button>
-              <button type="button" data-pos="center" class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+              <button type="button" data-pos="center"
+                class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
                 Centro
               </button>
-              <button type="button" data-pos="bottom" class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              <button type="button" data-pos="bottom"
+                class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
                 Base
               </button>
             </div>
@@ -1034,6 +961,7 @@
       function createDefaultConfig() {
         return {
           mode: 'iphone', // 'iphone' | 'manual' | 'elapsed'
+          displayType: 'clock', // 'clock' | 'stopwatch'
           startTime: '20:25',
           durationSec: 18.53,
           speedPreset: '15', // '15' | '30' | '60' | '120' | '240' | '480' | 'calibrate'
@@ -1624,13 +1552,33 @@
         }
       }
 
+      function formatStopwatchString(totalSeconds, totalSpanSec = 0) {
+        const safeSec = Math.max(0, Math.floor(totalSeconds));
+        const hours = Math.floor(safeSec / 3600);
+        const minutes = Math.floor((safeSec % 3600) / 60);
+        const seconds = safeSec % 60;
+
+        const hh = String(hours).padStart(2, '0');
+        const mm = String(minutes).padStart(2, '0');
+        const ss = String(seconds).padStart(2, '0');
+
+        // Vídeos com menos de 1h gravada mostram MM:SS (ex: 00:00 até 04:38)
+        if (totalSpanSec < 3600 && !config.showSeconds) {
+          return `${mm}:${ss}`;
+        }
+        return config.showSeconds ? `${hh}:${mm}:${ss}` : `${hh}:${mm}`;
+      }
+
       function updateSummaryUI() {
         const bounds = computeTimeBounds();
+        const isStopwatch = config.displayType === 'stopwatch';
 
         summaryRealTime.textContent = formatHumanDuration(bounds.totalSpanSec);
-        summaryEndTime.textContent = formatClockString(bounds.endSec, false);
+        summaryEndTime.textContent = isStopwatch
+          ? formatStopwatchString(bounds.totalSpanSec, bounds.totalSpanSec)
+          : formatClockString(bounds.endSec, false);
 
-        if (bounds.daysCrossed >= 1) {
+        if (!isStopwatch && bounds.daysCrossed >= 1) {
           summaryNextDayBadge.textContent = `+${bounds.daysCrossed} ${bounds.daysCrossed === 1 ? 'dia' : 'dias'}`;
           summaryNextDayBadge.classList.remove('hidden');
         } else {
@@ -1649,9 +1597,12 @@
         calibrationResultBadge.textContent = `= ${calibMult >= 10 ? Math.round(calibMult) : calibMult.toFixed(1)}x`;
 
         // Rótulos do scrubber
-        scrubberStartLabel.textContent = formatClockString(bounds.startSec, false);
-        scrubberEndLabel.textContent =
-          formatClockString(bounds.endSec, false) + (bounds.daysCrossed > 0 ? ` (+${bounds.daysCrossed}d)` : '');
+        scrubberStartLabel.textContent = isStopwatch
+          ? formatStopwatchString(0, bounds.totalSpanSec)
+          : formatClockString(bounds.startSec, false);
+        scrubberEndLabel.textContent = isStopwatch
+          ? formatStopwatchString(bounds.totalSpanSec, bounds.totalSpanSec)
+          : formatClockString(bounds.endSec, false) + (bounds.daysCrossed > 0 ? ` (+${bounds.daysCrossed}d)` : '');
       }
 
       // ==========================================
@@ -1734,7 +1685,7 @@
         }
         foundDates.sort((a, b) => a.getTime() - b.getTime());
         return foundDates;
-      } 
+      }
 
       async function handleVideoFile(file) {
         if (!file) return;
@@ -1956,10 +1907,14 @@
       function drawFrame(progress) {
         const clamped = Math.max(0, Math.min(1, progress));
         const bounds = computeTimeBounds();
-        const currentSec = bounds.startSec + clamped * bounds.totalSpanSec;
-        const dayOffset = Math.floor(currentSec / 86400);
+        const isStopwatch = config.displayType === 'stopwatch';
+        const elapsedRealSec = clamped * bounds.totalSpanSec;
+        const currentSec = isStopwatch ? elapsedRealSec : bounds.startSec + elapsedRealSec;
+        const dayOffset = Math.floor((bounds.startSec + elapsedRealSec) / 86400);
 
-        const clockText = formatClockString(currentSec);
+        const clockText = isStopwatch
+          ? formatStopwatchString(elapsedRealSec, bounds.totalSpanSec)
+          : formatClockString(currentSec);
         const dateText = config.showDate ? formatDateString(dayOffset) : '';
 
         const w = canvas.width;
@@ -2098,7 +2053,7 @@
           ctx.arcTo(x, y, x + width, y, r);
           ctx.closePath();
         }
-// ============================================================
+        // ============================================================
         // MODO RELÓGIO ANALÓGICO (PONTEIROS)
         // ============================================================
         if (config.badgeStyle === 'analog') {
@@ -2378,7 +2333,7 @@
           const vidDur = runtime.bgVideo.duration || durationMs / 1000;
           runtime.bgVideo.currentTime = runtime.currentProgress * vidDur;
           runtime.bgVideo.loop = true;
-          runtime.bgVideo.play().catch(() => {});
+          runtime.bgVideo.play().catch(() => { });
         }
 
         function step(now) {
@@ -2421,7 +2376,7 @@
         }
         drawFrame(runtime.currentProgress);
       });
-      
+
 
       // Download de frame em PNG
       downloadPngBtn.addEventListener('click', () => {
@@ -2440,7 +2395,7 @@
         }
       });
 
-function getSupportedMimeType() {
+      function getSupportedMimeType() {
         if (typeof MediaRecorder === 'undefined') return null;
         const candidates = [
           'video/mp4',
@@ -2544,7 +2499,7 @@ function getSupportedMimeType() {
           }
 
           drawFrame(0);
-// 2. Máxima qualidade equilibrada para o hardware do iPhone (8 Mbps)
+          // 2. Máxima qualidade equilibrada para o hardware do iPhone (8 Mbps)
           const stream = canvas.captureStream(30);
           const options = { videoBitsPerSecond: 8000000 };
           if (mimeType) options.mimeType = mimeType;
@@ -2686,6 +2641,13 @@ function getSupportedMimeType() {
       // 10. SINCRONIZAÇÃO UI <-> CONFIGURAÇÃO
       // ==========================================
       function syncUIWithConfig() {
+        // Tipo de exibição (Relógio vs Cronômetro)
+        document.querySelectorAll('.display-type-btn').forEach((b) => {
+          const active = b.dataset.displayType === (config.displayType || 'clock');
+          b.className = active
+            ? 'display-type-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300'
+            : 'display-type-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
         // Abas de modo
         document.querySelectorAll('.calc-tab').forEach((b) => {
           const active = b.dataset.tab === config.mode;
@@ -2832,6 +2794,13 @@ function getSupportedMimeType() {
           document.querySelectorAll('.main-tab-panel').forEach((panel) => {
             panel.classList.toggle('hidden', panel.id !== `mainPanel-${target}`);
           });
+        });
+      });
+      document.querySelectorAll('.display-type-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.displayType = btn.dataset.displayType;
+          syncUIWithConfig();
+          persistState();
         });
       });
       document.querySelectorAll('.calc-tab').forEach((btn) => {
@@ -3066,7 +3035,7 @@ function getSupportedMimeType() {
           persistState();
         });
       });
-// ==========================================
+      // ==========================================
       // INTERAÇÃO DIRETA NO CANVAS (ARRASTAR + ZOOM)
       // ==========================================
       let isDraggingClock = false;
@@ -3182,4 +3151,5 @@ function getSupportedMimeType() {
     })();
   </script>
 </body>
+
 </html>

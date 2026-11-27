@@ -1652,9 +1652,14 @@
         }
 
         const isoRegex = /\b(20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?)\b/g;
+
         for (const slice of slices) {
           try {
             const buf = await slice.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            const view = new DataView(buf);
+
+            // 1. Tenta ler texto ISO (ex: QuickTime creationdate do iPhone)
             const text = new TextDecoder('latin1').decode(buf);
             let match;
             while ((match = isoRegex.exec(text)) !== null) {
@@ -1663,13 +1668,37 @@
               const parsed = new Date(raw);
               if (!isNaN(parsed.getTime())) foundDates.push(parsed);
             }
+
+            // 2. Tenta ler o cabeçalho binário 'mvhd' (padrão MP4/MOV: segundos desde 01/01/1904)
+            for (let i = 0; i < bytes.length - 20; i++) {
+              if (
+                bytes[i] === 0x6d &&     // 'm'
+                bytes[i + 1] === 0x76 && // 'v'
+                bytes[i + 2] === 0x68 && // 'h'
+                bytes[i + 3] === 0x64    // 'd'
+              ) {
+                const version = bytes[i + 4];
+                let macSeconds = 0;
+                if (version === 0) {
+                  macSeconds = view.getUint32(i + 8, false);
+                } else if (version === 1 && i + 16 < bytes.length) {
+                  macSeconds = Number(view.getBigUint64(i + 8, false));
+                }
+                // Converte de época 1904 para Unix (1970)
+                const unixMs = (macSeconds - 2082844800) * 1000;
+                const d = new Date(unixMs);
+                if (d.getFullYear() >= 2015 && d.getFullYear() <= 2035) {
+                  foundDates.push(d);
+                }
+              }
+            }
           } catch (e) {
             console.warn('Falha ao ler metadados:', e);
           }
         }
         foundDates.sort((a, b) => a.getTime() - b.getTime());
         return foundDates;
-      }
+      } 
 
       async function handleVideoFile(file) {
         if (!file) return;
@@ -2375,13 +2404,13 @@
         }
       });
 
-      function getSupportedMimeType() {
+function getSupportedMimeType() {
         if (typeof MediaRecorder === 'undefined') return null;
         const candidates = [
           'video/mp4;codecs=avc1.42E01E',
           'video/mp4;codecs=avc1',
           'video/mp4',
-          'video/webm;codecs=vp9',
+          'video/webm;codecs=h264',
           'video/webm;codecs=vp8',
           'video/webm',
         ];
@@ -2390,7 +2419,6 @@
         }
         return '';
       }
-
       function setControlsDisabled(disabled) {
         document.querySelectorAll('aside input, aside select, aside button, #videoFileInput').forEach((el) => {
           el.disabled = disabled;
@@ -2482,10 +2510,9 @@
           }
 
           drawFrame(0);
-
-          // 2. Captura fluida em 30 FPS com bitrate otimizado (5 Mbps)
+// 2. Máxima qualidade (12 Mbps) sincronizada com os quadros reais do vídeo
           const stream = canvas.captureStream(30);
-          const options = { videoBitsPerSecond: 5000000 };
+          const options = { videoBitsPerSecond: 12000000 };
           if (mimeType) options.mimeType = mimeType;
 
           const recorder = new MediaRecorder(stream, options);
@@ -2533,7 +2560,6 @@
             resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           };
 
-          // Inicia o vídeo e o gravador juntos
           if (useVideo) {
             await runtime.bgVideo.play();
           }
@@ -2550,40 +2576,51 @@
             }, 150);
           }
 
-          function recordTick(now) {
-            if (!runtime.isRecording || runtime.recordingCancelled) return;
-
-            let progress;
-            let finished = false;
-
-            if (useVideo && runtime.bgVideo) {
-              progress = Math.min(1, runtime.bgVideo.currentTime / totalDurationSec);
-              finished = runtime.bgVideo.ended || progress >= 0.998;
-            } else {
-              const elapsedMs = now - startPerf;
-              progress = Math.min(1, elapsedMs / totalDurationMs);
-              finished = elapsedMs >= totalDurationMs;
-            }
-
-            drawFrame(progress);
-
-            // Atualiza a barra de progresso apenas a cada 150ms para não travar a gravação
-            if (now - lastUiUpdate > 150) {
+          function updateProgressUI(now, progress) {
+            if (now - lastUiUpdate > 200) {
               lastUiUpdate = now;
               const pct = Math.round(progress * 100);
               const remSec = Math.max(0, Math.ceil(totalDurationSec * (1 - progress)));
               recordingProgressBar.style.width = `${pct}%`;
               recordingTimeRemaining.textContent = `Restante: ${remSec}s (${pct}%)`;
             }
-
-            if (!finished) {
-              runtime.animFrameId = requestAnimationFrame(recordTick);
-            } else {
-              finishNow();
-            }
           }
 
-          runtime.animFrameId = requestAnimationFrame(recordTick);
+          if (useVideo && typeof runtime.bgVideo.requestVideoFrameCallback === 'function') {
+            function onVideoFrame(now, metadata) {
+              if (!runtime.isRecording || runtime.recordingCancelled) return;
+              const progress = Math.min(1, metadata.mediaTime / totalDurationSec);
+              drawFrame(progress);
+              updateProgressUI(now, progress);
+
+              if (!runtime.bgVideo.ended && progress < 0.998) {
+                runtime.bgVideo.requestVideoFrameCallback(onVideoFrame);
+              } else {
+                finishNow();
+              }
+            }
+            runtime.bgVideo.requestVideoFrameCallback(onVideoFrame);
+          } else {
+            function recordTick(now) {
+              if (!runtime.isRecording || runtime.recordingCancelled) return;
+              const progress = useVideo
+                ? Math.min(1, runtime.bgVideo.currentTime / totalDurationSec)
+                : Math.min(1, (now - startPerf) / totalDurationMs);
+              const finished = useVideo
+                ? runtime.bgVideo.ended || progress >= 0.998
+                : now - startPerf >= totalDurationMs;
+
+              drawFrame(progress);
+              updateProgressUI(now, progress);
+
+              if (!finished) {
+                runtime.animFrameId = requestAnimationFrame(recordTick);
+              } else {
+                finishNow();
+              }
+            }
+            runtime.animFrameId = requestAnimationFrame(recordTick);
+          }
         } catch (err) {
           console.error(err);
           finishRecordingCleanup();

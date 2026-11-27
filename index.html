@@ -1,0 +1,2802 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerador de Relógio para Timelapse</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            retro: ['Orbitron', 'sans-serif'],
+            condensed: ['Oswald', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Fonts para os 5 estilos de relógio -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Orbitron:wght@600;700;800&family=Oswald:wght@600;700&family=Playfair+Display:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* Números alinhados em toda a interface */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Barra de rolagem discreta */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Ícones nativos de data/hora legíveis no tema escuro */
+    input[type="time"]::-webkit-calendar-picker-indicator,
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+
+    /* Fundo quadriculado discreto para destacar a área do monitor */
+    .studio-grid {
+      background-color: #0e0e11;
+      background-image: radial-gradient(#27272a 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Destaque ao arrastar vídeo */
+    .drop-active {
+      border-color: #10b981 !important;
+      background-color: rgba(16, 185, 129, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Cabeçalho -->
+  <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3.5 2"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-zinc-50 truncate">
+            Gerador de Relógio para Timelapse
+          </h1>
+          <p class="text-xs text-zinc-400 truncate">
+            Modelos salvos • Data com virada à meia-noite • Overlay HD para TikTok, VN e CapCut
+          </p>
+        </div>
+      </div>
+
+      <!-- Indicador discreto de Auto-Save -->
+      <div
+        id="autoSaveIndicator"
+        class="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-full shrink-0 transition"
+      >
+        <span id="autoSaveDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="autoSaveText" class="hidden sm:inline">Salvo automaticamente</span>
+        <span class="sm:hidden">Salvo</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner de Mensagens / Status (sem uso de alert/confirm) -->
+  <div id="statusBanner" class="hidden max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <div id="statusBannerInner" class="rounded-xl border px-4 py-3 text-sm flex items-start gap-3">
+      <span id="statusBannerIcon" class="mt-0.5 shrink-0"></span>
+      <p id="statusBannerText" class="flex-1 leading-relaxed"></p>
+      <button id="closeStatusBanner" type="button" class="text-zinc-400 hover:text-zinc-100 p-1 rounded-lg shrink-0" aria-label="Fechar aviso">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Barra Superior: Painel "Meus Modelos" + Leitor de Vídeo -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-4">
+    <!-- 1. PAINEL MEUS MODELOS (PRESETS) -->
+    <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+          </svg>
+          <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-zinc-200">Meus Modelos</h2>
+          <span id="activeModelBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+            Ativo
+          </span>
+        </div>
+
+        <!-- Botões de ação de modelos -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="openNewModelBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+            </svg>
+            <span>Salvar como Novo</span>
+          </button>
+
+          <button
+            id="updateModelBtn"
+            type="button"
+            class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition"
+            title="Sobrescreve o modelo selecionado com as configurações atuais"
+          >
+            Atualizar Modelo
+          </button>
+
+          <button
+            id="renameModelBtn"
+            type="button"
+            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
+          >
+            Renomear
+          </button>
+
+          <button
+            id="duplicateModelBtn"
+            type="button"
+            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
+          >
+            Duplicar
+          </button>
+
+          <button
+            id="deleteModelBtn"
+            type="button"
+            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 transition"
+          >
+            Excluir
+          </button>
+        </div>
+      </div>
+
+      <!-- Formulário inline para Criar / Renomear / Confirmar Exclusão (sem prompt/confirm) -->
+      <div id="modelActionForm" class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <span id="modelActionLabel" class="text-xs font-semibold text-zinc-300 shrink-0">Nome do modelo:</span>
+        <input
+          id="modelNameInput"
+          type="text"
+          maxlength="40"
+          placeholder="Ex: Timelapse Pôr do Sol 30x"
+          class="flex-1 px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100"
+        />
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            id="confirmModelActionBtn"
+            type="button"
+            class="flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition"
+          >
+            Confirmar
+          </button>
+          <button
+            id="cancelModelActionBtn"
+            type="button"
+            class="flex-1 sm:flex-none px-3 py-2 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+
+      <!-- Lista de Modelos Salvos (1 clique para carregar) -->
+      <div id="modelsList" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+    </div>
+
+    <!-- 2. LEITOR AUTOMÁTICO DE VÍDEO (.MOV / .MP4) -->
+    <div
+      id="videoDropZone"
+      class="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/60 hover:border-zinc-700 transition px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-zinc-800/90 border border-zinc-700/70 flex items-center justify-center text-cyan-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs sm:text-sm font-semibold text-zinc-200">
+            Leitor Automático de Vídeo (.MOV / .MP4) <span class="text-zinc-500 font-normal">(Opcional)</span>
+          </p>
+          <p id="videoExtractStatus" class="text-xs text-zinc-400 mt-0.5 leading-snug">
+            Selecione ou arraste seu vídeo do iPhone para preencher a duração exata (ex: 18.53s) e sugerir data/hora automaticamente.
+          </p>
+        </div>
+      </div>
+
+      <label
+        for="videoFileInput"
+        class="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 cursor-pointer transition shrink-0"
+      >
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+        </svg>
+        <span>Escolher Vídeo</span>
+        <input id="videoFileInput" type="file" accept="video/quicktime,video/mp4,video/*" class="hidden" />
+      </label>
+    </div>
+  </section>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- COLUNA DO MONITOR DE PREVIEW E EXPORTAÇÃO (Topo no Mobile, Direita Sticky no Desktop) -->
+    <section class="lg:col-span-6 xl:col-span-7 space-y-5 order-1 lg:order-2 lg:sticky lg:top-20">
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+        <!-- Barra superior do Monitor -->
+        <div class="px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-900">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Preview</span>
+            <span id="resolutionBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700/70">
+              1080 × 1920
+            </span>
+          </div>
+          <div class="flex items-center gap-2.5 text-xs tabular-nums">
+            <span id="simulatedDateBadge" class="hidden px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono font-semibold">
+              27/11/2026
+            </span>
+            <span id="simulatedClockBadge" class="px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono font-semibold">
+              20:25
+            </span>
+            <span id="previewTimeLabel" class="text-zinc-400 font-mono">0.00s / 18.53s</span>
+          </div>
+        </div>
+
+        <!-- Área do Canvas -->
+        <div class="studio-grid p-4 sm:p-6 flex items-center justify-center min-h-[260px] sm:min-h-[380px]">
+          <div class="relative flex items-center justify-center w-full">
+            <canvas
+              id="clockCanvas"
+              width="1080"
+              height="1920"
+              class="max-w-full max-h-[460px] w-auto h-auto rounded-xl shadow-2xl ring-1 ring-zinc-700/80"
+            ></canvas>
+          </div>
+        </div>
+
+        <!-- Controles do Player e Exportação -->
+        <div class="px-4 sm:px-6 pt-3.5 pb-4 bg-zinc-900 border-t border-zinc-800 space-y-4">
+          <!-- Barra de Progresso (Scrubber) -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] text-zinc-400 font-mono tabular-nums">
+              <span id="scrubberStartLabel">20:25</span>
+              <span id="scrubberPctLabel">0%</span>
+              <span id="scrubberEndLabel">20:29</span>
+            </div>
+            <input
+              id="previewScrubber"
+              type="range"
+              min="0"
+              max="1000"
+              value="0"
+              class="w-full accent-emerald-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg"
+              aria-label="Linha do tempo do preview"
+            />
+          </div>
+
+          <!-- Painel de Progresso durante a Gravação -->
+          <div id="recordingProgressBox" class="hidden space-y-2 p-3.5 rounded-xl bg-zinc-950 border border-emerald-500/30">
+            <div class="flex items-center justify-between text-xs sm:text-sm">
+              <div class="flex items-center gap-2 font-medium text-emerald-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+                <span>Gravando vídeo em HD...</span>
+              </div>
+              <span id="recordingTimeRemaining" class="font-mono text-zinc-300 tabular-nums">Restante: 19s</span>
+            </div>
+            <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+              <div
+                id="recordingProgressBar"
+                class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 rounded-full transition-all duration-100"
+                style="width: 0%"
+              ></div>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+              <span>Mantenha esta aba aberta até o download iniciar.</span>
+              <button
+                id="cancelRecordBtn"
+                type="button"
+                class="text-red-400 hover:text-red-300 font-medium underline underline-offset-2 shrink-0"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+
+          <!-- Botões de Ação -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <button
+              id="testAnimBtn"
+              type="button"
+              class="sm:col-span-5 py-3 px-4 rounded-xl font-semibold text-sm bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] text-zinc-100 border border-zinc-700 transition flex items-center justify-center gap-2"
+            >
+              <svg id="playIcon" class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"></path>
+              </svg>
+              <svg id="pauseIcon" class="w-4 h-4 text-amber-400 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
+              </svg>
+              <span id="testAnimLabel">Testar Preview</span>
+            </button>
+
+            <button
+              id="generateVideoBtn"
+              type="button"
+              class="sm:col-span-5 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] text-zinc-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16"></path>
+              </svg>
+              <span>Gerar Vídeo</span>
+            </button>
+
+            <button
+              id="downloadPngBtn"
+              type="button"
+              title="Baixar imagem PNG deste frame para testar posicionamento"
+              class="sm:col-span-2 py-3 px-3 rounded-xl font-semibold text-xs bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5"
+            >
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+              </svg>
+              <span>PNG</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card de Resultado (aparece após exportar o vídeo) -->
+      <div id="resultSection" class="hidden bg-zinc-900/90 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-zinc-100">Vídeo Gerado com Sucesso!</h2>
+              <p id="resultMeta" class="text-xs text-zinc-400">Arquivo pronto para download</p>
+            </div>
+          </div>
+
+          <a
+            id="downloadAgainBtn"
+            href="#"
+            download="relogio-timelapse.mp4"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition shadow-md"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"></path>
+            </svg>
+            Baixar Novamente
+          </a>
+        </div>
+
+        <div class="rounded-xl overflow-hidden bg-black border border-zinc-800 flex items-center justify-center">
+          <video id="resultVideo" controls playsinline loop class="max-h-[360px] w-full object-contain"></video>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUNA DE CONTROLES -->
+    <aside class="lg:col-span-6 xl:col-span-5 space-y-5 order-2 lg:order-1">
+      <!-- BLOCO 1: MODOS DE CÁLCULO DE TEMPO -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            1. Tempo e Velocidade
+          </h2>
+        </div>
+
+        <!-- Seletor de 3 Abas -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800/90" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            data-tab="iphone"
+            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+          >
+            iPhone / Vel.
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="manual"
+            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent"
+          >
+            Inicial + Final
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="elapsed"
+            class="calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent"
+          >
+            Tempo Gravado
+          </button>
+        </div>
+
+        <!-- Campos Comuns: Hora Inicial + Duração do Vídeo -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="startTime" class="block text-xs font-medium text-zinc-400">Hora Inicial</label>
+            <input
+              id="startTime"
+              type="time"
+              value="20:25"
+              class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="durationInput" class="block text-xs font-medium text-zinc-400">Duração do Vídeo (seg)</label>
+            <div class="relative">
+              <input
+                id="durationInput"
+                type="number"
+                min="1"
+                max="300"
+                step="0.01"
+                value="18.53"
+                class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
+              />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 font-mono">s</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 1: IPHONE / VELOCIDADE + CALIBRAÇÃO POR TESTE -->
+        <div id="tabPanel-iphone" class="tab-panel space-y-3 pt-1">
+          <div class="space-y-1.5">
+            <label for="iphoneSpeedSelect" class="block text-xs font-medium text-zinc-400">
+              Velocidade do Timelapse
+            </label>
+            <select
+              id="iphoneSpeedSelect"
+              class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer"
+            >
+              <option value="15" selected>15x — iPhone (2s de vídeo = 30s reais)</option>
+              <option value="30">30x — iPhone (2s de vídeo = 1 min real)</option>
+              <option value="60">60x — iPhone (1s de vídeo = 1 min real)</option>
+              <option value="120">120x — iPhone (1s de vídeo = 2 min reais)</option>
+              <option value="240">240x — iPhone (1s de vídeo = 4 min reais)</option>
+              <option value="480">480x — iPhone (1s de vídeo = 8 min reais)</option>
+              <option value="calibrate">Calibração por Teste (Personalizado)</option>
+            </select>
+          </div>
+
+          <!-- Painel de Calibração por Teste -->
+          <div id="calibrationBox" class="hidden rounded-xl bg-zinc-950 border border-cyan-500/30 p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-cyan-300">Calibração por Teste Real</span>
+              <span id="calibrationResultBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                15x
+              </span>
+            </div>
+            <p class="text-[11px] text-zinc-400 leading-relaxed">
+              Informe quanto tempo real passou para um trecho do seu vídeo (ex: 2s de vídeo = 30 segundos ou 1 minuto real):
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="space-y-1">
+                <label for="calibVideoSec" class="block text-[11px] text-zinc-400">A cada (seg de vídeo)</label>
+                <div class="relative">
+                  <input
+                    id="calibVideoSec"
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    value="2"
+                    class="w-full pl-3 pr-8 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs font-mono text-zinc-100 tabular-nums"
+                  />
+                  <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-zinc-500 font-mono">s</span>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label for="calibRealVal" class="block text-[11px] text-zinc-400">Equivale a (tempo real)</label>
+                <div class="flex gap-1.5">
+                  <input
+                    id="calibRealVal"
+                    type="number"
+                    min="0.1"
+                    step="0.5"
+                    value="30"
+                    class="w-full px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs font-mono text-zinc-100 tabular-nums"
+                  />
+                  <select
+                    id="calibRealUnit"
+                    class="px-2 py-2 rounded-lg bg-zinc-900 border border-zinc-700 focus:border-cyan-400 focus:outline-none text-xs text-zinc-200 cursor-pointer"
+                  >
+                    <option value="seconds">seg</option>
+                    <option value="minutes">min</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 2: HORA INICIAL + FINAL -->
+        <div id="tabPanel-manual" class="tab-panel hidden space-y-3 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <label for="manualEndTime" class="text-xs font-medium text-zinc-400">Hora Final</label>
+            <button
+              id="manual24hBtn"
+              type="button"
+              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-zinc-700 transition"
+            >
+              24 horas completas
+            </button>
+          </div>
+          <input
+            id="manualEndTime"
+            type="time"
+            value="06:00"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
+          />
+          <p class="text-[11px] text-zinc-500">
+            Se a hora final for menor ou igual à inicial, o relógio vira a meia-noite automaticamente.
+          </p>
+        </div>
+
+        <!-- ABA 3: TEMPO GRAVADO -->
+        <div id="tabPanel-elapsed" class="tab-panel hidden space-y-3 pt-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-zinc-400">Tempo Real Gravado</span>
+            <button
+              id="elapsed24hBtn"
+              type="button"
+              class="text-xs font-medium px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 border border-zinc-700 transition"
+            >
+              Atalho: 24 horas
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="elapsedHours" class="block text-[11px] text-zinc-500">Horas gravadas</label>
+              <div class="relative">
+                <input
+                  id="elapsedHours"
+                  type="number"
+                  min="0"
+                  max="72"
+                  value="3"
+                  class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
+                />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 font-mono">h</span>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label for="elapsedMinutes" class="block text-[11px] text-zinc-500">Minutos gravados</label>
+              <div class="relative">
+                <input
+                  id="elapsedMinutes"
+                  type="number"
+                  min="0"
+                  max="59"
+                  value="30"
+                  class="w-full pl-3 pr-10 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums"
+                />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-500 font-mono">min</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARTÃO DE RESUMO CALCULADO -->
+        <div class="rounded-xl bg-zinc-950 border border-emerald-500/30 p-3.5 grid grid-cols-2 gap-3">
+          <div class="space-y-0.5">
+            <span class="block text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Tempo Gravado</span>
+            <span id="summaryRealTime" class="block text-sm sm:text-base font-bold text-zinc-100 font-mono tabular-nums">4 min 38 s</span>
+            <span id="summarySpeedEquiv" class="block text-[11px] text-cyan-400 font-mono">Velocidade: 15x</span>
+          </div>
+          <div class="space-y-0.5 border-l border-zinc-800 pl-3">
+            <span class="block text-[11px] uppercase tracking-wider text-zinc-500 font-semibold">Hora Final</span>
+            <div class="flex items-baseline gap-1.5 flex-wrap">
+              <span id="summaryEndTime" class="text-base sm:text-lg font-extrabold text-emerald-400 font-mono tabular-nums">20:29</span>
+              <span id="summaryNextDayBadge" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">+1 dia</span>
+            </div>
+            <span id="summaryVideoDuration" class="block text-[11px] text-zinc-500 font-mono tabular-nums">Vídeo: 18.53s</span>
+          </div>
+        </div>
+
+        <!-- Formato 24h / 12h e Segundos -->
+        <div class="pt-2 border-t border-zinc-800/80 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-format="24h"
+              class="format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
+            >
+              Formato 24h
+            </button>
+            <button
+              type="button"
+              data-format="12h"
+              class="format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+            >
+              Formato 12h (AM/PM)
+            </button>
+          </div>
+
+          <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
+            <span class="text-xs font-medium text-zinc-300">Mostrar segundos (<span class="font-mono text-zinc-400">HH:MM:SS</span>)</span>
+            <input id="showSeconds" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          </label>
+        </div>
+      </div>
+
+      <!-- BLOCO 2: DATA INTEGRADA AO RELÓGIO -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            2. Data no Vídeo
+          </h2>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <span class="text-xs font-medium text-zinc-300">Mostrar Data</span>
+            <input id="showDateToggle" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          </label>
+        </div>
+
+        <div id="dateConfigPanel" class="hidden space-y-3.5 pt-1 border-t border-zinc-800/80">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label for="startDateInput" class="block text-xs font-medium text-zinc-400">Data Inicial</label>
+              <input
+                id="startDateInput"
+                type="date"
+                class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-xs sm:text-sm"
+              />
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="dateFormatSelect" class="block text-xs font-medium text-zinc-400">Formato da Data</label>
+              <select
+                id="dateFormatSelect"
+                class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer"
+              >
+                <option value="DD/MM/AAAA">DD/MM/AAAA (27/11/2026)</option>
+                <option value="DD MMM AAAA">DD MMM AAAA (27 NOV 2026)</option>
+                <option value="DD MMM">DD MMM (27 NOV)</option>
+                <option value="Dia, DD/MM">Dia, DD/MM (SEX, 27/11)</option>
+                <option value="AAAA-MM-DD">AAAA-MM-DD (2026-11-27)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Posição da Data em relação à Hora -->
+          <div class="space-y-1.5">
+            <span class="block text-xs font-medium text-zinc-400">Posição da Data</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-datepos="above" class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+                Acima da hora
+              </button>
+              <button type="button" data-datepos="below" class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                Abaixo da hora
+              </button>
+              <button type="button" data-datepos="side" class="datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                Ao lado
+              </button>
+            </div>
+          </div>
+
+          <!-- Tamanho relativo da Data -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="dateScaleRange" class="text-xs font-medium text-zinc-400">Tamanho da Data (em relação à hora)</label>
+              <span id="dateScaleValue" class="text-xs font-mono text-zinc-300 tabular-nums">40%</span>
+            </div>
+            <input
+              id="dateScaleRange"
+              type="range"
+              min="22"
+              max="85"
+              value="40"
+              class="w-full accent-amber-400 cursor-pointer"
+            />
+          </div>
+
+          <p class="text-[11px] text-emerald-300/90 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+            Virada automática ativada: se o relógio passar de 00:00 durante o vídeo, a data avança para o dia seguinte em tempo real.
+          </p>
+        </div>
+      </div>
+
+      <!-- BLOCO 3: CORES, FONTES E ESTILO -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-5">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          3. Cores, Fonte e Formato
+        </h2>
+
+        <!-- Formato do Vídeo (Vertical 9:16 vs Horizontal 16:9) -->
+        <div class="space-y-1.5">
+          <span class="block text-xs font-medium text-zinc-400">Formato do Vídeo</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-aspect="vertical"
+              class="aspect-btn p-2.5 rounded-xl text-left border transition bg-emerald-500/15 border-emerald-500/50 text-zinc-100"
+            >
+              <span class="block text-xs font-semibold">Vertical 9:16 (TikTok / Reels)</span>
+              <span class="block text-[10px] font-mono text-zinc-400 mt-0.5">1080 × 1920 Full HD</span>
+            </button>
+            <button
+              type="button"
+              data-aspect="horizontal"
+              class="aspect-btn p-2.5 rounded-xl text-left border transition bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700"
+            >
+              <span class="block text-xs font-semibold">Horizontal 16:9 (YouTube)</span>
+              <span class="block text-[10px] font-mono text-zinc-400 mt-0.5">1920 × 1080 Full HD</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- COR DO FUNDO (Swatches + Color Picker + HEX + Dica Dinâmica) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-zinc-400">Cor do Fundo</span>
+            <div class="flex items-center gap-1.5">
+              <input
+                id="bgHexInput"
+                type="text"
+                maxlength="7"
+                value="#000000"
+                class="w-20 px-2 py-1 rounded-lg bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs font-mono uppercase text-zinc-200 text-center"
+                aria-label="Código HEX do fundo"
+              />
+              <input
+                id="bgColorPicker"
+                type="color"
+                value="#000000"
+                class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5"
+                title="Escolher qualquer cor de fundo"
+              />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-bg="#000000" class="bg-swatch w-8 h-8 rounded-lg bg-[#000000] border-2 border-emerald-400 shadow" title="Preto (#000000 - Mesclagem Tela)"></button>
+            <button type="button" data-bg="#FFFFFF" class="bg-swatch w-8 h-8 rounded-lg bg-[#FFFFFF] border-2 border-zinc-600 hover:scale-105 transition" title="Branco (#FFFFFF - Mesclagem Multiplicar)"></button>
+            <button type="button" data-bg="#00FF00" class="bg-swatch w-8 h-8 rounded-lg bg-[#00FF00] border-2 border-transparent hover:scale-105 transition" title="Verde Chroma (#00FF00)"></button>
+            <button type="button" data-bg="#0000FF" class="bg-swatch w-8 h-8 rounded-lg bg-[#0000FF] border-2 border-transparent hover:scale-105 transition" title="Azul Chroma (#0000FF)"></button>
+            <button type="button" data-bg="#18181B" class="bg-swatch w-8 h-8 rounded-lg bg-[#18181B] border-2 border-zinc-600 hover:scale-105 transition" title="Cinza Escuro (#18181B)"></button>
+            <button type="button" data-bg="#1E1B4B" class="bg-swatch w-8 h-8 rounded-lg bg-[#1E1B4B] border-2 border-zinc-700 hover:scale-105 transition" title="Roxo Escuro (#1E1B4B)"></button>
+            <button type="button" data-bg="#FF007F" class="bg-swatch w-8 h-8 rounded-lg bg-[#FF007F] border-2 border-transparent hover:scale-105 transition" title="Rosa (#FF007F)"></button>
+          </div>
+
+          <!-- Dica Dinâmica VN / CapCut -->
+          <div id="bgTipBox" class="rounded-xl bg-zinc-950/80 border border-zinc-800 px-3 py-2.5 text-[11px] text-zinc-300 leading-relaxed">
+            <strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo <strong>Preto</strong>, use <strong>Mesclagem &gt; Tela (Screen)</strong> ou <strong>Filtrar</strong> para deixar o fundo invisível mantendo a qualidade original.
+          </div>
+        </div>
+
+        <!-- COR DA HORA E COR DA DATA -->
+        <div class="space-y-2.5 pt-2 border-t border-zinc-800/80">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-zinc-400">Cor da Hora</span>
+            <div class="flex items-center gap-2">
+              <span id="colorHexLabel" class="text-xs font-mono text-zinc-400 uppercase">#FFFFFF</span>
+              <input id="textColorPicker" type="color" value="#FFFFFF" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" title="Cor livre para a hora" />
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-color="#FFFFFF" class="color-swatch w-7 h-7 rounded-lg bg-[#FFFFFF] border-2 border-emerald-400 shadow" title="Branco"></button>
+            <button type="button" data-color="#000000" class="color-swatch w-7 h-7 rounded-lg bg-[#000000] border-2 border-zinc-600 hover:scale-105 transition" title="Preto"></button>
+            <button type="button" data-color="#FACC15" class="color-swatch w-7 h-7 rounded-lg bg-[#FACC15] border-2 border-transparent hover:scale-105 transition" title="Amarelo / Âmbar"></button>
+            <button type="button" data-color="#EF4444" class="color-swatch w-7 h-7 rounded-lg bg-[#EF4444] border-2 border-transparent hover:scale-105 transition" title="Vermelho LED"></button>
+            <button type="button" data-color="#4ADE80" class="color-swatch w-7 h-7 rounded-lg bg-[#4ADE80] border-2 border-transparent hover:scale-105 transition" title="Verde Neon"></button>
+            <button type="button" data-color="#22D3EE" class="color-swatch w-7 h-7 rounded-lg bg-[#22D3EE] border-2 border-transparent hover:scale-105 transition" title="Ciano"></button>
+            <button type="button" data-color="#FB923C" class="color-swatch w-7 h-7 rounded-lg bg-[#FB923C] border-2 border-transparent hover:scale-105 transition" title="Laranja"></button>
+            <button type="button" data-color="#F472B6" class="color-swatch w-7 h-7 rounded-lg bg-[#F472B6] border-2 border-transparent hover:scale-105 transition" title="Rosa"></button>
+          </div>
+
+          <!-- Checkbox Cor diferente para a data -->
+          <div class="pt-1 space-y-2">
+            <label class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
+              <span class="text-xs font-medium text-zinc-300">Usar cor diferente para a data</span>
+              <input id="useCustomDateColor" type="checkbox" class="w-4 h-4 rounded accent-cyan-400 cursor-pointer" />
+            </label>
+
+            <div id="customDateColorRow" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
+              <span class="text-xs text-zinc-400">Cor da Data</span>
+              <div class="flex items-center gap-2">
+                <span id="dateColorHexLabel" class="text-xs font-mono text-zinc-300 uppercase">#22D3EE</span>
+                <input id="dateColorPicker" type="color" value="#22D3EE" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ESTILO DA FONTE -->
+        <div class="space-y-1.5 pt-2 border-t border-zinc-800/80">
+          <label for="fontStyle" class="block text-xs font-medium text-zinc-400">Estilo da Fonte</label>
+          <select
+            id="fontStyle"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100 cursor-pointer"
+          >
+            <option value="minimal">Minimalista (Inter Sans)</option>
+            <option value="digital" selected>Digital Moderna (JetBrains Mono)</option>
+            <option value="retro">Retrô LED (Painel 7 Segmentos)</option>
+            <option value="condensed">Condensada (Estilo TikTok)</option>
+            <option value="serif">Clássica Serif (Editorial)</option>
+          </select>
+        </div>
+
+        <!-- EFEITOS DE TEXTO -->
+        <div class="space-y-2">
+          <span class="block text-xs font-medium text-zinc-400">Efeito de Destaque no Texto</span>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-effect="none" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              Nenhum
+            </button>
+            <button type="button" data-effect="shadow" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              Sombra
+            </button>
+            <button type="button" data-effect="glow" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+              Neon
+            </button>
+            <button type="button" data-effect="stroke" class="effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              Contorno
+            </button>
+          </div>
+
+          <div id="strokeConfigRow" class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
+            <span class="text-xs text-zinc-400">Cor do Contorno</span>
+            <div class="flex items-center gap-2">
+              <span id="strokeColorLabel" class="text-xs font-mono text-zinc-300 uppercase">#000000</span>
+              <input id="strokeColorPicker" type="color" value="#000000" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAMANHO DO TEXTO E POSIÇÃO VERTICAL -->
+         <!-- ESTILO DE PLAQUINHA / STICKER -->
+        <div class="space-y-2 pt-2 border-t border-zinc-800/80">
+          <label for="badgeStyleSelect" class="block text-xs font-medium text-zinc-400">
+            Estilo de Plaquinha / Sticker
+          </label>
+          <select
+            id="badgeStyleSelect"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100 cursor-pointer"
+          >
+            <option value="none" selected>Nenhum (Texto solto)</option>
+            <option value="instagram">Instagram Stories (Cartão arredondado)</option>
+            <option value="whatsapp">WhatsApp (Pílula compacta)</option>
+            <option value="tiktok">TikTok (Tag com borda neon)</option>
+            <option value="flip">Plaquinha Flip (Estilo WhatsApp / Instagram)</option>
+            <option value="analog">Relógio Analógico (Ponteiros)</option>
+          </select>
+
+          <div id="badgeConfigRow" class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
+            <span class="text-xs text-zinc-400">Cor da Plaquinha</span>
+            <div class="flex items-center gap-2">
+              <span id="badgeColorLabel" class="text-xs font-mono text-zinc-300 uppercase">#18181B</span>
+              <input id="badgeColorPicker" type="color" value="#18181B" class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+            </div>
+          </div>
+        </div>
+        <div class="space-y-3 pt-2 border-t border-zinc-800/80">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="fontSizeRange" class="text-xs font-medium text-zinc-400">Tamanho do Texto</label>
+              <span id="fontSizeValue" class="text-xs font-mono text-zinc-300 tabular-nums">100%</span>
+            </div>
+            <input
+              id="fontSizeRange"
+              type="range"
+              min="45"
+              max="145"
+              value="100"
+              class="w-full accent-cyan-400 cursor-pointer"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="block text-xs font-medium text-zinc-400">Posição Vertical</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-pos="top" class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                Topo
+              </button>
+              <button type="button" data-pos="center" class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+                Centro
+              </button>
+              <button type="button" data-pos="bottom" class="pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                Base
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-zinc-500 border-t border-zinc-900 mt-4">
+    Processamento 100% local no navegador • Configurações e modelos salvos automaticamente • Sem marca d'água.
+  </footer>
+
+  <script>
+    /**
+     * Gerador de Relógio para Timelapse — Completo
+     * - Auto-save e Sistema de Modelos (Presets) em localStorage.
+     * - 3 modos de tempo, incluindo Calibração por Teste (ex: 2s = 30s ou 1min).
+     * - Data integrada com virada automática à meia-noite.
+     * - Paleta completa de cores de fundo/hora/data, 5 fontes, 4 efeitos.
+     * - Renderização tabular no Canvas + Exportação de vídeo (MediaRecorder) e PNG.
+     */
+    (function () {
+      // ==========================================
+      // 1. UTILITÁRIOS DE DATA E CHAVES STORAGE
+      // ==========================================
+      const STORAGE_KEYS = {
+        STATE: 'timelapse_clock_autosave_v3',
+        MODELS: 'timelapse_clock_models_v3',
+        ACTIVE_MODEL: 'timelapse_clock_active_model_v3',
+      };
+
+      const MONTHS_PT = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+      const WEEKDAYS_PT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // Configuração padrão base
+      function createDefaultConfig() {
+        return {
+          mode: 'iphone', // 'iphone' | 'manual' | 'elapsed'
+          startTime: '20:25',
+          durationSec: 18.53,
+          speedPreset: '15', // '15' | '30' | '60' | '120' | '240' | '480' | 'calibrate'
+          calibVideoSec: 2,
+          calibRealVal: 30,
+          calibRealUnit: 'seconds', // 'seconds' | 'minutes'
+          manualEndTime: '06:00',
+          elapsedHours: 3,
+          elapsedMinutes: 30,
+          timeFormat: '24h', // '24h' | '12h'
+          showSeconds: false,
+
+          // Data
+          showDate: false,
+          startDate: getTodayISO(),
+          dateFormat: 'DD/MM/AAAA', // 'DD/MM/AAAA' | 'DD MMM AAAA' | 'DD MMM' | 'Dia, DD/MM' | 'AAAA-MM-DD'
+          datePos: 'above', // 'above' | 'below' | 'side'
+          dateScale: 40,
+
+          // Cores e Estilo
+          aspect: 'vertical', // 'vertical' (1080x1920) | 'horizontal' (1920x1080)
+          bgColor: '#000000',
+          textColor: '#FFFFFF',
+          useCustomDateColor: false,
+          dateColor: '#22D3EE',
+          fontStyle: 'digital', // 'minimal' | 'digital' | 'retro' | 'condensed' | 'serif'
+          textEffect: 'glow', // 'none' | 'shadow' | 'glow' | 'stroke'
+          strokeColor: '#000000',
+          badgeStyle: 'none', // 'none' | 'instagram' | 'whatsapp' | 'tiktok' | 'flip'
+          badgeColor: '#18181B',
+          fontScale: 100,
+          verticalPos: 'center', // 'top' | 'center' | 'bottom'
+        };
+      }
+
+      // Modelos pré-cadastrados na primeira visita
+      function createInitialModels() {
+        const today = getTodayISO();
+        return [
+          {
+            id: 'preset-iphone-15x',
+            name: 'Timelapse iPhone (15x)',
+            config: {
+              ...createDefaultConfig(),
+              mode: 'iphone',
+              startTime: '20:25',
+              durationSec: 18.53,
+              speedPreset: '15',
+              showDate: false,
+              startDate: today,
+              aspect: 'vertical',
+              bgColor: '#000000',
+              textColor: '#FFFFFF',
+              fontStyle: 'digital',
+              textEffect: 'glow',
+              verticalPos: 'center',
+            },
+          },
+          {
+            id: 'preset-tiktok-24h',
+            name: 'TikTok 24h com Data',
+            config: {
+              ...createDefaultConfig(),
+              mode: 'manual',
+              startTime: '00:00',
+              manualEndTime: '00:00',
+              durationSec: 20,
+              showDate: true,
+              startDate: today,
+              dateFormat: 'DD MMM',
+              datePos: 'above',
+              dateScale: 42,
+              aspect: 'vertical',
+              bgColor: '#000000',
+              textColor: '#FFFFFF',
+              useCustomDateColor: true,
+              dateColor: '#22D3EE',
+              fontStyle: 'condensed',
+              textEffect: 'shadow',
+              verticalPos: 'top',
+            },
+          },
+        ];
+      }
+
+      // Estado de configuração persistível + estado de execução em memória
+      let config = createDefaultConfig();
+      let savedModels = [];
+      let activeModelId = null;
+      let pendingModelAction = null; // 'create' | 'rename' | 'delete'
+
+      const runtime = {
+        isPreviewPlaying: false,
+        isRecording: false,
+        currentProgress: 0,
+        animFrameId: null,
+        mediaRecorder: null,
+        recordedChunks: [],
+        lastBlobUrl: null,
+        recordingCancelled: false,
+        savePulseTimer: null,
+      };
+
+      // ==========================================
+      // 2. REFERÊNCIAS DO DOM
+      // ==========================================
+      const canvas = document.getElementById('clockCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const autoSaveDot = document.getElementById('autoSaveDot');
+      const autoSaveText = document.getElementById('autoSaveText');
+
+      const statusBanner = document.getElementById('statusBanner');
+      const statusBannerInner = document.getElementById('statusBannerInner');
+      const statusBannerIcon = document.getElementById('statusBannerIcon');
+      const statusBannerText = document.getElementById('statusBannerText');
+      const closeStatusBanner = document.getElementById('closeStatusBanner');
+
+      // Modelos
+      const modelsList = document.getElementById('modelsList');
+      const activeModelBadge = document.getElementById('activeModelBadge');
+      const openNewModelBtn = document.getElementById('openNewModelBtn');
+      const updateModelBtn = document.getElementById('updateModelBtn');
+      const renameModelBtn = document.getElementById('renameModelBtn');
+      const duplicateModelBtn = document.getElementById('duplicateModelBtn');
+      const deleteModelBtn = document.getElementById('deleteModelBtn');
+      const modelActionForm = document.getElementById('modelActionForm');
+      const modelActionLabel = document.getElementById('modelActionLabel');
+      const modelNameInput = document.getElementById('modelNameInput');
+      const confirmModelActionBtn = document.getElementById('confirmModelActionBtn');
+      const cancelModelActionBtn = document.getElementById('cancelModelActionBtn');
+
+      // Leitor de vídeo
+      const videoDropZone = document.getElementById('videoDropZone');
+      const videoFileInput = document.getElementById('videoFileInput');
+      const videoExtractStatus = document.getElementById('videoExtractStatus');
+
+      // Tempo e Velocidade
+      const startTimeInput = document.getElementById('startTime');
+      const durationInput = document.getElementById('durationInput');
+      const iphoneSpeedSelect = document.getElementById('iphoneSpeedSelect');
+      const calibrationBox = document.getElementById('calibrationBox');
+      const calibVideoSecInput = document.getElementById('calibVideoSec');
+      const calibRealValInput = document.getElementById('calibRealVal');
+      const calibRealUnitSelect = document.getElementById('calibRealUnit');
+      const calibrationResultBadge = document.getElementById('calibrationResultBadge');
+
+      const manualEndTimeInput = document.getElementById('manualEndTime');
+      const manual24hBtn = document.getElementById('manual24hBtn');
+      const elapsedHoursInput = document.getElementById('elapsedHours');
+      const elapsedMinutesInput = document.getElementById('elapsedMinutes');
+      const elapsed24hBtn = document.getElementById('elapsed24hBtn');
+
+      const summaryRealTime = document.getElementById('summaryRealTime');
+      const summarySpeedEquiv = document.getElementById('summarySpeedEquiv');
+      const summaryEndTime = document.getElementById('summaryEndTime');
+      const summaryNextDayBadge = document.getElementById('summaryNextDayBadge');
+      const summaryVideoDuration = document.getElementById('summaryVideoDuration');
+      const showSecondsCheckbox = document.getElementById('showSeconds');
+
+      // Data
+      const showDateToggle = document.getElementById('showDateToggle');
+      const dateConfigPanel = document.getElementById('dateConfigPanel');
+      const startDateInput = document.getElementById('startDateInput');
+      const dateFormatSelect = document.getElementById('dateFormatSelect');
+      const dateScaleRange = document.getElementById('dateScaleRange');
+      const dateScaleValue = document.getElementById('dateScaleValue');
+
+      // Cores e Estilo
+      const bgHexInput = document.getElementById('bgHexInput');
+      const bgColorPicker = document.getElementById('bgColorPicker');
+      const bgTipBox = document.getElementById('bgTipBox');
+      const textColorPicker = document.getElementById('textColorPicker');
+      const colorHexLabel = document.getElementById('colorHexLabel');
+      const useCustomDateColorCheckbox = document.getElementById('useCustomDateColor');
+      const customDateColorRow = document.getElementById('customDateColorRow');
+      const dateColorPicker = document.getElementById('dateColorPicker');
+      const dateColorHexLabel = document.getElementById('dateColorHexLabel');
+      const fontStyleSelect = document.getElementById('fontStyle');
+      const strokeConfigRow = document.getElementById('strokeConfigRow');
+      const strokeColorPicker = document.getElementById('strokeColorPicker');
+      const strokeColorLabel = document.getElementById('strokeColorLabel');
+      const badgeStyleSelect = document.getElementById('badgeStyleSelect');
+      const badgeConfigRow = document.getElementById('badgeConfigRow');
+      const badgeColorPicker = document.getElementById('badgeColorPicker');
+      const badgeColorLabel = document.getElementById('badgeColorLabel');
+      const fontSizeRange = document.getElementById('fontSizeRange');
+      const fontSizeValue = document.getElementById('fontSizeValue');
+
+      // Monitor e Botões
+      const resolutionBadge = document.getElementById('resolutionBadge');
+      const simulatedDateBadge = document.getElementById('simulatedDateBadge');
+      const simulatedClockBadge = document.getElementById('simulatedClockBadge');
+      const previewTimeLabel = document.getElementById('previewTimeLabel');
+      const previewScrubber = document.getElementById('previewScrubber');
+      const scrubberStartLabel = document.getElementById('scrubberStartLabel');
+      const scrubberPctLabel = document.getElementById('scrubberPctLabel');
+      const scrubberEndLabel = document.getElementById('scrubberEndLabel');
+
+      const testAnimBtn = document.getElementById('testAnimBtn');
+      const testAnimLabel = document.getElementById('testAnimLabel');
+      const playIcon = document.getElementById('playIcon');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const generateVideoBtn = document.getElementById('generateVideoBtn');
+      const downloadPngBtn = document.getElementById('downloadPngBtn');
+
+      const recordingProgressBox = document.getElementById('recordingProgressBox');
+      const recordingProgressBar = document.getElementById('recordingProgressBar');
+      const recordingTimeRemaining = document.getElementById('recordingTimeRemaining');
+      const cancelRecordBtn = document.getElementById('cancelRecordBtn');
+
+      const resultSection = document.getElementById('resultSection');
+      const resultVideo = document.getElementById('resultVideo');
+      const resultMeta = document.getElementById('resultMeta');
+      const downloadAgainBtn = document.getElementById('downloadAgainBtn');
+
+      // ==========================================
+      // 3. MENSAGENS DE STATUS (SEM alert())
+      // ==========================================
+      function showStatus(message, type = 'info') {
+        statusBanner.classList.remove('hidden');
+        statusBannerText.textContent = message;
+        const styles = {
+          info: 'bg-cyan-950/60 border-cyan-500/40 text-cyan-200',
+          success: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200',
+          error: 'bg-red-950/60 border-red-500/40 text-red-200',
+          warning: 'bg-amber-950/60 border-amber-500/40 text-amber-200',
+        };
+        statusBannerInner.className = `rounded-xl border px-4 py-3 text-sm flex items-start gap-3 ${styles[type] || styles.info}`;
+        statusBannerIcon.innerHTML =
+          type === 'error'
+            ? '<svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>'
+            : '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M12 16v-4m0-4h.01"/></svg>';
+      }
+
+      function hideStatus() {
+        statusBanner.classList.add('hidden');
+      }
+
+      closeStatusBanner.addEventListener('click', hideStatus);
+
+      // ==========================================
+      // 4. AUTO-SAVE E SISTEMA DE MODELOS (localStorage)
+      // ==========================================
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(config));
+          localStorage.setItem(STORAGE_KEYS.MODELS, JSON.stringify(savedModels));
+          if (activeModelId) {
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_MODEL, activeModelId);
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.ACTIVE_MODEL);
+          }
+
+          // Pulso visual discreto de salvamento automático
+          autoSaveDot.classList.add('scale-125', 'bg-cyan-400');
+          autoSaveDot.classList.remove('bg-emerald-400');
+          autoSaveText.textContent = 'Salvando...';
+          clearTimeout(runtime.savePulseTimer);
+          runtime.savePulseTimer = setTimeout(() => {
+            autoSaveDot.classList.remove('scale-125', 'bg-cyan-400');
+            autoSaveDot.classList.add('bg-emerald-400');
+            autoSaveText.textContent = 'Salvo automaticamente';
+          }, 550);
+        } catch (err) {
+          console.warn('localStorage indisponível:', err);
+        }
+      }
+
+      function loadFromStorage() {
+        try {
+          const rawModels = localStorage.getItem(STORAGE_KEYS.MODELS);
+          if (rawModels) {
+            const parsed = JSON.parse(rawModels);
+            savedModels = Array.isArray(parsed) ? parsed : createInitialModels();
+          } else {
+            savedModels = createInitialModels();
+            localStorage.setItem(STORAGE_KEYS.MODELS, JSON.stringify(savedModels));
+          }
+
+          const rawState = localStorage.getItem(STORAGE_KEYS.STATE);
+          if (rawState) {
+            config = { ...createDefaultConfig(), ...JSON.parse(rawState) };
+          } else {
+            config = { ...createDefaultConfig() };
+          }
+
+          const storedActive = localStorage.getItem(STORAGE_KEYS.ACTIVE_MODEL);
+          if (storedActive && savedModels.some((m) => m.id === storedActive)) {
+            activeModelId = storedActive;
+          } else if (!rawState && savedModels.length > 0) {
+            activeModelId = savedModels[0].id;
+          }
+        } catch (err) {
+          console.warn('Erro ao carregar dados salvos:', err);
+          savedModels = createInitialModels();
+          config = createDefaultConfig();
+        }
+      }
+
+      function renderModelsUI() {
+        modelsList.innerHTML = '';
+
+        if (savedModels.length === 0) {
+          const empty = document.createElement('span');
+          empty.className = 'text-xs text-zinc-500 italic py-1';
+          empty.textContent = 'Nenhum modelo salvo ainda. Clique em "Salvar como Novo" para criar o primeiro.';
+          modelsList.appendChild(empty);
+        } else {
+          savedModels.forEach((model) => {
+            const isActive = model.id === activeModelId;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = isActive
+              ? 'shrink-0 px-3.5 py-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/20 border-emerald-500/50 text-emerald-200 flex items-center gap-2'
+              : 'shrink-0 px-3.5 py-2 rounded-xl text-xs font-medium border transition bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100 flex items-center gap-2';
+
+            const dot = document.createElement('span');
+            dot.className = 'w-2.5 h-2.5 rounded-full border border-zinc-600 shrink-0';
+            dot.style.backgroundColor = (model.config && model.config.bgColor) || '#000000';
+
+            const label = document.createElement('span');
+            label.textContent = model.name;
+
+            btn.appendChild(dot);
+            btn.appendChild(label);
+
+            btn.addEventListener('click', () => {
+              activeModelId = model.id;
+              config = { ...createDefaultConfig(), ...JSON.parse(JSON.stringify(model.config)) };
+              closeModelActionForm();
+              syncUIWithConfig();
+              persistState();
+              showStatus(`Modelo "${model.name}" carregado!`, 'info');
+            });
+
+            modelsList.appendChild(btn);
+          });
+        }
+
+        const activeModel = savedModels.find((m) => m.id === activeModelId);
+        const hasActive = Boolean(activeModel);
+        updateModelBtn.classList.toggle('hidden', !hasActive);
+        renameModelBtn.classList.toggle('hidden', !hasActive);
+        duplicateModelBtn.classList.toggle('hidden', !hasActive);
+        deleteModelBtn.classList.toggle('hidden', !hasActive);
+
+        if (hasActive) {
+          activeModelBadge.textContent = `Editando: ${activeModel.name}`;
+          activeModelBadge.classList.remove('hidden');
+        } else {
+          activeModelBadge.classList.add('hidden');
+        }
+      }
+
+      function openModelActionForm(action) {
+        pendingModelAction = action;
+        modelActionForm.classList.remove('hidden');
+        const activeModel = savedModels.find((m) => m.id === activeModelId);
+
+        if (action === 'create') {
+          modelActionLabel.textContent = 'Nome do novo modelo:';
+          modelNameInput.classList.remove('hidden');
+          modelNameInput.value = '';
+          modelNameInput.placeholder = 'Ex: Pôr do Sol 30x com Data';
+          confirmModelActionBtn.textContent = 'Salvar Modelo';
+          confirmModelActionBtn.className = 'flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition';
+          setTimeout(() => modelNameInput.focus(), 40);
+        } else if (action === 'rename' && activeModel) {
+          modelActionLabel.textContent = 'Renomear modelo:';
+          modelNameInput.classList.remove('hidden');
+          modelNameInput.value = activeModel.name;
+          confirmModelActionBtn.textContent = 'Salvar Nome';
+          confirmModelActionBtn.className = 'flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-zinc-950 transition';
+          setTimeout(() => {
+            modelNameInput.focus();
+            modelNameInput.select();
+          }, 40);
+        } else if (action === 'delete' && activeModel) {
+          modelActionLabel.textContent = `Excluir o modelo "${activeModel.name}"?`;
+          modelNameInput.classList.add('hidden');
+          confirmModelActionBtn.textContent = 'Sim, Excluir';
+          confirmModelActionBtn.className = 'flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold bg-red-500 hover:bg-red-400 text-white transition';
+        }
+      }
+
+      function closeModelActionForm() {
+        pendingModelAction = null;
+        modelActionForm.classList.add('hidden');
+      }
+
+      openNewModelBtn.addEventListener('click', () => openModelActionForm('create'));
+      renameModelBtn.addEventListener('click', () => openModelActionForm('rename'));
+      deleteModelBtn.addEventListener('click', () => openModelActionForm('delete'));
+      cancelModelActionBtn.addEventListener('click', closeModelActionForm);
+
+      updateModelBtn.addEventListener('click', () => {
+        const idx = savedModels.findIndex((m) => m.id === activeModelId);
+        if (idx === -1) return;
+        savedModels[idx].config = JSON.parse(JSON.stringify(config));
+        persistState();
+        renderModelsUI();
+        showStatus(`Modelo "${savedModels[idx].name}" atualizado com as configurações atuais!`, 'success');
+      });
+
+      duplicateModelBtn.addEventListener('click', () => {
+        const activeModel = savedModels.find((m) => m.id === activeModelId);
+        if (!activeModel) return;
+        const copy = {
+          id: 'model-' + Date.now(),
+          name: `${activeModel.name} (Cópia)`,
+          config: JSON.parse(JSON.stringify(config)),
+        };
+        savedModels.push(copy);
+        activeModelId = copy.id;
+        persistState();
+        renderModelsUI();
+        showStatus(`Modelo duplicado como "${copy.name}".`, 'success');
+      });
+
+      confirmModelActionBtn.addEventListener('click', () => {
+        if (pendingModelAction === 'create') {
+          const name = modelNameInput.value.trim();
+          if (!name) {
+            showStatus('Digite um nome para salvar o modelo.', 'warning');
+            return;
+          }
+          const newModel = {
+            id: 'model-' + Date.now(),
+            name,
+            config: JSON.parse(JSON.stringify(config)),
+          };
+          savedModels.push(newModel);
+          activeModelId = newModel.id;
+          closeModelActionForm();
+          persistState();
+          renderModelsUI();
+          showStatus(`Modelo "${name}" salvo com sucesso!`, 'success');
+        } else if (pendingModelAction === 'rename') {
+          const name = modelNameInput.value.trim();
+          const idx = savedModels.findIndex((m) => m.id === activeModelId);
+          if (!name || idx === -1) return;
+          savedModels[idx].name = name;
+          closeModelActionForm();
+          persistState();
+          renderModelsUI();
+          showStatus(`Modelo renomeado para "${name}".`, 'success');
+        } else if (pendingModelAction === 'delete') {
+          const idx = savedModels.findIndex((m) => m.id === activeModelId);
+          if (idx === -1) return;
+          const removedName = savedModels[idx].name;
+          savedModels.splice(idx, 1);
+          activeModelId = savedModels.length > 0 ? savedModels[0].id : null;
+          closeModelActionForm();
+          persistState();
+          renderModelsUI();
+          showStatus(`Modelo "${removedName}" excluído.`, 'warning');
+        }
+      });
+
+      modelNameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') confirmModelActionBtn.click();
+        if (e.key === 'Escape') closeModelActionForm();
+      });
+
+      // ==========================================
+      // 5. LÓGICA DE TEMPO, CALIBRAÇÃO E DATA
+      // ==========================================
+      function parseTimeToSeconds(timeStr) {
+        const parts = (timeStr || '00:00').split(':');
+        const h = parseInt(parts[0], 10) || 0;
+        const m = parseInt(parts[1], 10) || 0;
+        return h * 3600 + m * 60;
+      }
+
+      function getEffectiveCalibrationMultiplier() {
+        const vidSec = Math.max(0.1, Number(config.calibVideoSec) || 2);
+        const realVal = Math.max(0.1, Number(config.calibRealVal) || 30);
+        const realSec = config.calibRealUnit === 'minutes' ? realVal * 60 : realVal;
+        return realSec / vidSec;
+      }
+
+      function computeTimeBounds() {
+        const startSec = parseTimeToSeconds(config.startTime);
+        const videoDuration = Math.max(1, Number(config.durationSec) || 1);
+        let totalSpanSec = 0;
+
+        if (config.mode === 'iphone') {
+          const multiplier =
+            config.speedPreset === 'calibrate'
+              ? getEffectiveCalibrationMultiplier()
+              : Number(config.speedPreset) || 15;
+          totalSpanSec = videoDuration * multiplier;
+        } else if (config.mode === 'elapsed') {
+          const h = Math.max(0, parseInt(config.elapsedHours, 10) || 0);
+          const m = Math.max(0, parseInt(config.elapsedMinutes, 10) || 0);
+          totalSpanSec = h * 3600 + m * 60;
+          if (totalSpanSec <= 0) totalSpanSec = 60;
+        } else {
+          // Modo manual: Hora Inicial + Final
+          let endSecManual = parseTimeToSeconds(config.manualEndTime);
+          if (endSecManual <= startSec) {
+            endSecManual += 86400; // virada de meia-noite ou 24h completas
+          }
+          totalSpanSec = endSecManual - startSec;
+        }
+
+        const endSec = startSec + totalSpanSec;
+        const daysCrossed = Math.floor(endSec / 86400);
+        const speedMultiplier = totalSpanSec / videoDuration;
+
+        return { startSec, endSec, totalSpanSec, speedMultiplier, daysCrossed };
+      }
+
+      function formatHumanDuration(totalSeconds) {
+        const rounded = Math.round(totalSeconds);
+        const hours = Math.floor(rounded / 3600);
+        const minutes = Math.floor((rounded % 3600) / 60);
+        const seconds = rounded % 60;
+        if (hours >= 1) {
+          return `${hours}h ${String(minutes).padStart(2, '0')}min`;
+        }
+        if (minutes >= 1) {
+          return seconds > 0 ? `${minutes} min ${seconds} s` : `${minutes} min`;
+        }
+        return `${seconds} s`;
+      }
+
+      function formatClockString(totalSeconds, forceShowSeconds = null) {
+        const useSeconds = forceShowSeconds !== null ? forceShowSeconds : config.showSeconds;
+        const daySeconds = ((Math.floor(totalSeconds) % 86400) + 86400) % 86400;
+        let hours = Math.floor(daySeconds / 3600);
+        const minutes = Math.floor((daySeconds % 3600) / 60);
+        const seconds = daySeconds % 60;
+
+        let suffix = '';
+        if (config.timeFormat === '12h') {
+          suffix = hours >= 12 ? ' PM' : ' AM';
+          hours = hours % 12;
+          if (hours === 0) hours = 12;
+        }
+
+        const hh = String(hours).padStart(2, '0');
+        const mm = String(minutes).padStart(2, '0');
+        const ss = String(seconds).padStart(2, '0');
+        return useSeconds ? `${hh}:${mm}:${ss}${suffix}` : `${hh}:${mm}${suffix}`;
+      }
+
+      /**
+       * Formata a data com base na Data Inicial + deslocamento de dias (virada à meia-noite).
+       */
+      function formatDateString(dayOffset) {
+        const parts = (config.startDate || getTodayISO()).split('-').map(Number);
+        const year = parts[0] || new Date().getFullYear();
+        const month = (parts[1] || 1) - 1;
+        const day = parts[2] || 1;
+
+        const dateObj = new Date(year, month, day + dayOffset);
+        const dd = String(dateObj.getDate()).padStart(2, '0');
+        const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const yyyy = dateObj.getFullYear();
+        const mmm = MONTHS_PT[dateObj.getMonth()];
+        const weekday = WEEKDAYS_PT[dateObj.getDay()];
+
+        switch (config.dateFormat) {
+          case 'DD MMM AAAA':
+            return `${dd} ${mmm} ${yyyy}`;
+          case 'DD MMM':
+            return `${dd} ${mmm}`;
+          case 'Dia, DD/MM':
+            return `${weekday}, ${dd}/${mm}`;
+          case 'AAAA-MM-DD':
+            return `${yyyy}-${mm}-${dd}`;
+          case 'DD/MM/AAAA':
+          default:
+            return `${dd}/${mm}/${yyyy}`;
+        }
+      }
+
+      function updateSummaryUI() {
+        const bounds = computeTimeBounds();
+
+        summaryRealTime.textContent = formatHumanDuration(bounds.totalSpanSec);
+        summaryEndTime.textContent = formatClockString(bounds.endSec, false);
+
+        if (bounds.daysCrossed >= 1) {
+          summaryNextDayBadge.textContent = `+${bounds.daysCrossed} ${bounds.daysCrossed === 1 ? 'dia' : 'dias'}`;
+          summaryNextDayBadge.classList.remove('hidden');
+        } else {
+          summaryNextDayBadge.classList.add('hidden');
+        }
+
+        const speedRounded =
+          bounds.speedMultiplier >= 10
+            ? Math.round(bounds.speedMultiplier)
+            : bounds.speedMultiplier.toFixed(1);
+        summarySpeedEquiv.textContent = `Velocidade: ${speedRounded}x`;
+        summaryVideoDuration.textContent = `Vídeo: ${Number(config.durationSec).toFixed(2)}s`;
+
+        // Badge da calibração por teste
+        const calibMult = getEffectiveCalibrationMultiplier();
+        calibrationResultBadge.textContent = `= ${calibMult >= 10 ? Math.round(calibMult) : calibMult.toFixed(1)}x`;
+
+        // Rótulos do scrubber
+        scrubberStartLabel.textContent = formatClockString(bounds.startSec, false);
+        scrubberEndLabel.textContent =
+          formatClockString(bounds.endSec, false) + (bounds.daysCrossed > 0 ? ` (+${bounds.daysCrossed}d)` : '');
+      }
+
+      // ==========================================
+      // 6. DICA DINÂMICA DE COR DE FUNDO (VN / CAPCUT)
+      // ==========================================
+      function updateBgTip() {
+        const hex = (config.bgColor || '#000000').toUpperCase();
+        if (hex === '#000000') {
+          bgTipBox.innerHTML =
+            '<strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo <strong>Preto</strong>, use <strong>Mesclagem &gt; Tela (Screen)</strong> ou <strong>Filtrar</strong> para remover o fundo sem perder qualidade.';
+        } else if (hex === '#FFFFFF') {
+          bgTipBox.innerHTML =
+            '<strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo <strong>Branco</strong>, use <strong>Mesclagem &gt; Multiplicar (Multiply)</strong> ou <strong>Escurecer</strong> (ideal para relógio com números pretos ou coloridos).';
+        } else if (hex === '#00FF00' || hex === '#0000FF') {
+          const colorName = hex === '#00FF00' ? 'Verde' : 'Azul';
+          bgTipBox.innerHTML =
+            `<strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo <strong>${colorName} Chroma</strong>, use a ferramenta <strong>Chroma Key</strong>, aponte o conta-gotas para o fundo e ajuste a intensidade.`;
+        } else {
+          bgTipBox.innerHTML =
+            `<strong class="text-cyan-400">Dica VN / CapCut:</strong> Com fundo colorido (<strong>${hex}</strong>), você pode usar <strong>Chroma Key</strong> (se o texto tiver outra cor) ou usar o vídeo como cartão de título/tela cheia.`;
+        }
+      }
+
+      // ==========================================
+      // 7. LEITOR LOCAL DE VÍDEO (.MOV / .MP4)
+      // ==========================================
+      async function extractTimestampsFromBinary(file) {
+        const foundDates = [];
+        const chunkStart = Math.min(file.size, 256 * 1024);
+        const chunkEnd = Math.min(file.size, 512 * 1024);
+        const slices = [file.slice(0, chunkStart)];
+        if (file.size > chunkStart) {
+          slices.push(file.slice(Math.max(chunkStart, file.size - chunkEnd), file.size));
+        }
+
+        const isoRegex = /\b(20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?)\b/g;
+        for (const slice of slices) {
+          try {
+            const buf = await slice.arrayBuffer();
+            const text = new TextDecoder('latin1').decode(buf);
+            let match;
+            while ((match = isoRegex.exec(text)) !== null) {
+              let raw = match[1];
+              if (/[+-]\d{4}$/.test(raw)) raw = raw.slice(0, -2) + ':' + raw.slice(-2);
+              const parsed = new Date(raw);
+              if (!isNaN(parsed.getTime())) foundDates.push(parsed);
+            }
+          } catch (e) {
+            console.warn('Falha ao ler metadados:', e);
+          }
+        }
+        foundDates.sort((a, b) => a.getTime() - b.getTime());
+        return foundDates;
+      }
+
+      async function handleVideoFile(file) {
+        if (!file) return;
+        hideStatus();
+        videoExtractStatus.textContent = `Analisando "${file.name}" localmente...`;
+
+        const tempUrl = URL.createObjectURL(file);
+        const tempVideo = document.createElement('video');
+        tempVideo.preload = 'metadata';
+        tempVideo.muted = true;
+        tempVideo.src = tempUrl;
+
+        const durationPromise = new Promise((resolve) => {
+          tempVideo.onloadedmetadata = () => {
+            const d = tempVideo.duration;
+            URL.revokeObjectURL(tempUrl);
+            resolve(isFinite(d) && d > 0 ? d : null);
+          };
+          tempVideo.onerror = () => {
+            URL.revokeObjectURL(tempUrl);
+            resolve(null);
+          };
+        });
+
+        const [durationSec, metaDates] = await Promise.all([
+          durationPromise,
+          extractTimestampsFromBinary(file),
+        ]);
+
+        if (!durationSec) {
+          videoExtractStatus.textContent = 'Não foi possível ler a duração deste vídeo.';
+          showStatus('Não foi possível ler os metadados desse arquivo. Tente um .MOV ou .MP4 válido.', 'error');
+          return;
+        }
+
+        config.durationSec = Number(Math.max(1, Math.min(300, durationSec)).toFixed(2));
+        let msg = `Duração exata preenchida: ${config.durationSec.toFixed(2)}s.`;
+
+        // Sugere data e hora via metadados internos ou lastModified
+        const refDate = metaDates.length > 0 ? metaDates[0] : file.lastModified ? new Date(file.lastModified) : null;
+        if (refDate && !isNaN(refDate.getTime())) {
+          const y = refDate.getFullYear();
+          const m = String(refDate.getMonth() + 1).padStart(2, '0');
+          const d = String(refDate.getDate()).padStart(2, '0');
+          const hh = String(refDate.getHours()).padStart(2, '0');
+          const mm = String(refDate.getMinutes()).padStart(2, '0');
+
+          config.startDate = `${y}-${m}-${d}`;
+          config.startTime = `${hh}:${mm}`;
+          msg += ` Sugestão aplicada: ${d}/${m}/${y} às ${hh}:${mm}.`;
+        }
+
+        videoExtractStatus.textContent = msg;
+        syncUIWithConfig();
+        persistState();
+        showStatus(msg, 'success');
+      }
+
+      videoFileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleVideoFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        videoDropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          videoDropZone.classList.add('drop-active');
+        });
+      });
+      ['dragleave', 'drop'].forEach((evt) => {
+        videoDropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          videoDropZone.classList.remove('drop-active');
+        });
+      });
+      videoDropZone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files[0]) handleVideoFile(files[0]);
+      });
+
+      // ==========================================
+      // 8. RENDERIZAÇÃO NO CANVAS (ZERO TREMOR)
+      // ==========================================
+      function getFontFamily() {
+        switch (config.fontStyle) {
+          case 'minimal':
+            return '"Inter", system-ui, sans-serif';
+          case 'retro':
+            return '"Orbitron", sans-serif';
+          case 'condensed':
+            return '"Oswald", sans-serif';
+          case 'serif':
+            return '"Playfair Display", serif';
+          case 'digital':
+          default:
+            return '"JetBrains Mono", monospace';
+        }
+      }
+
+      function updateCanvasDimensions() {
+        if (config.aspect === 'horizontal') {
+          canvas.width = 1920;
+          canvas.height = 1080;
+          resolutionBadge.textContent = '1920 × 1080';
+        } else {
+          canvas.width = 1080;
+          canvas.height = 1920;
+          resolutionBadge.textContent = '1080 × 1920';
+        }
+      }
+
+      function applyTextEffect(fillColor, fontSize) {
+        if (config.textEffect === 'glow') {
+          ctx.shadowColor = fillColor;
+          ctx.shadowBlur = Math.round(fontSize * 0.24);
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+        } else if (config.textEffect === 'shadow') {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+          ctx.shadowBlur = Math.round(fontSize * 0.14);
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.round(fontSize * 0.06);
+        } else {
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+        }
+      }
+
+      function paintText(text, x, y, fontSize) {
+        if (config.textEffect === 'stroke') {
+          ctx.save();
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.lineJoin = 'round';
+          ctx.miterLimit = 2;
+          ctx.strokeStyle = config.strokeColor || '#000000';
+          ctx.lineWidth = Math.max(3, Math.round(fontSize * 0.065));
+          ctx.strokeText(text, x, y);
+          ctx.restore();
+        }
+        ctx.fillText(text, x, y);
+      }
+
+      function drawFrame(progress) {
+        const clamped = Math.max(0, Math.min(1, progress));
+        const bounds = computeTimeBounds();
+        const currentSec = bounds.startSec + clamped * bounds.totalSpanSec;
+        const dayOffset = Math.floor(currentSec / 86400);
+
+        const clockText = formatClockString(currentSec);
+        const dateText = config.showDate ? formatDateString(dayOffset) : '';
+
+        const w = canvas.width;
+        const h = canvas.height;
+
+        ctx.save();
+
+        // 1. Fundo sólido
+        ctx.fillStyle = config.bgColor || '#000000';
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Tamanho base da fonte
+        const hasSeconds = config.showSeconds;
+        const is12h = config.timeFormat === '12h';
+        const widthFactor = w / 1080;
+        let baseFontSize = 205 * widthFactor;
+
+        if (hasSeconds && is12h) baseFontSize = 122 * widthFactor;
+        else if (hasSeconds) baseFontSize = 152 * widthFactor;
+        else if (is12h) baseFontSize = 158 * widthFactor;
+
+        if (config.fontStyle === 'retro') baseFontSize *= 0.84;
+        if (config.fontStyle === 'condensed') baseFontSize *= 1.12;
+
+        // Se a data ficar ao lado, reduz levemente a escala base para caber com folga
+        if (config.showDate && config.datePos === 'side') {
+          baseFontSize *= 0.72;
+        }
+
+        const fontSize = Math.round(baseFontSize * (config.fontScale / 100));
+        const fontWeight = config.fontStyle === 'minimal' ? '800' : '700';
+        const fontFamily = getFontFamily();
+
+        ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // 3. Cálculo tabular de largura dos dígitos (zero tremor)
+        let maxDigitWidth = 0;
+        for (let d = 0; d <= 9; d++) {
+          const m = ctx.measureText(String(d)).width;
+          if (m > maxDigitWidth) maxDigitWidth = m;
+        }
+        const digitSlot = maxDigitWidth * 1.04;
+        const colonSlot = Math.max(ctx.measureText(':').width * 1.15, digitSlot * 0.42);
+        const spaceSlot = digitSlot * 0.34;
+
+        let mainPart = clockText;
+        let ampmPart = '';
+        if (clockText.endsWith(' AM') || clockText.endsWith(' PM')) {
+          mainPart = clockText.slice(0, -3);
+          ampmPart = clockText.slice(-2);
+        }
+
+        let clockTotalWidth = 0;
+        const tokens = [];
+        for (let i = 0; i < mainPart.length; i++) {
+          const ch = mainPart[i];
+          const slotWidth = ch === ':' ? colonSlot : digitSlot;
+          tokens.push({ text: ch, width: slotWidth });
+          clockTotalWidth += slotWidth;
+        }
+
+        const suffixFontSize = Math.round(fontSize * 0.44);
+        let suffixWidth = 0;
+        if (ampmPart) {
+          ctx.save();
+          ctx.font = `${fontWeight} ${suffixFontSize}px ${fontFamily}`;
+          suffixWidth = Math.max(ctx.measureText('AM').width, ctx.measureText('PM').width) * 1.08;
+          ctx.restore();
+          clockTotalWidth += spaceSlot + suffixWidth;
+        }
+
+        // 4. Medição da Data (se ativada)
+        const dateFontSize = Math.max(18, Math.round(fontSize * (config.dateScale / 100)));
+        const dateColor = config.useCustomDateColor ? config.dateColor : config.textColor;
+        let dateWidth = 0;
+        if (config.showDate) {
+          ctx.save();
+          ctx.font = `600 ${dateFontSize}px ${fontFamily}`;
+          dateWidth = ctx.measureText(dateText).width;
+          ctx.restore();
+        }
+
+        // 5. Posição Vertical (áreas seguras para TikTok/Reels)
+        let anchorY = h * 0.5;
+        if (config.verticalPos === 'top') anchorY = h * 0.18;
+        else if (config.verticalPos === 'bottom') anchorY = h * 0.79;
+
+        const gapVertical = Math.round(fontSize * 0.24);
+        const gapSide = Math.round(fontSize * 0.28);
+
+        let clockStartX = (w - clockTotalWidth) / 2;
+        let clockY = anchorY;
+        let dateX = w / 2;
+        let dateY = anchorY;
+
+        if (config.showDate) {
+          if (config.datePos === 'above') {
+            const totalGroupH = fontSize + gapVertical + dateFontSize;
+            dateY = anchorY - totalGroupH / 2 + dateFontSize / 2;
+            clockY = anchorY + totalGroupH / 2 - fontSize / 2;
+          } else if (config.datePos === 'below') {
+            const totalGroupH = fontSize + gapVertical + dateFontSize;
+            clockY = anchorY - totalGroupH / 2 + fontSize / 2;
+            dateY = anchorY + totalGroupH / 2 - dateFontSize / 2;
+          } else if (config.datePos === 'side') {
+            const combinedW = clockTotalWidth + gapSide + dateWidth;
+            const groupLeft = (w - combinedW) / 2;
+            clockStartX = groupLeft;
+            dateX = groupLeft + clockTotalWidth + gapSide + dateWidth / 2;
+            dateY = clockY + fontSize * 0.06;
+          }
+        }
+
+        // Função auxiliar para desenhar retângulo com cantos arredondados
+        function drawRoundedBox(x, y, width, height, radius) {
+          const r = Math.min(radius, width / 2, height / 2);
+          ctx.beginPath();
+          ctx.moveTo(x + r, y);
+          ctx.arcTo(x + width, y, x + width, y + height, r);
+          ctx.arcTo(x + width, y + height, x, y + height, r);
+          ctx.arcTo(x, y + height, x, y, r);
+          ctx.arcTo(x, y, x + width, y, r);
+          ctx.closePath();
+        }
+// ============================================================
+        // MODO RELÓGIO ANALÓGICO (PONTEIROS)
+        // ============================================================
+        if (config.badgeStyle === 'analog') {
+          const radius = Math.round(Math.min(w, h) * 0.27 * (config.fontScale / 100));
+          const cx = w / 2;
+          let cy = anchorY;
+
+          // Ajusta posição vertical se a data estiver ativada
+          if (config.showDate) {
+            const analogDateGap = Math.round(radius * 0.24);
+            if (config.datePos === 'above') {
+              dateY = cy - radius - analogDateGap;
+            } else {
+              dateY = cy + radius + analogDateGap;
+            }
+            dateX = w / 2;
+          }
+
+          // Círculo de fundo do relógio (usa a Cor da Plaquinha)
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fillStyle = config.badgeColor || '#8FA89B';
+          ctx.fill();
+          ctx.restore();
+
+          // Números de 1 a 12
+          const numFontSize = Math.round(radius * 0.23);
+          ctx.save();
+          ctx.fillStyle = config.textColor || '#FFFFFF';
+          ctx.font = `600 ${numFontSize}px ${fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const numDist = radius * 0.78;
+          for (let n = 1; n <= 12; n++) {
+            const angle = (n * Math.PI) / 6 - Math.PI / 2;
+            const nx = cx + Math.cos(angle) * numDist;
+            const ny = cy + Math.sin(angle) * numDist;
+            ctx.fillText(String(n), nx, ny);
+          }
+          ctx.restore();
+
+          // Cálculo suave dos ângulos dos ponteiros
+          const smoothDaySec = ((currentSec % 86400) + 86400) % 86400;
+          const hoursVal = (smoothDaySec / 3600) % 12;
+          const minutesVal = (smoothDaySec % 3600) / 60;
+          const secondsVal = smoothDaySec % 60;
+
+          const hourAngle = (hoursVal / 12) * Math.PI * 2 - Math.PI / 2;
+          const minAngle = (minutesVal / 60) * Math.PI * 2 - Math.PI / 2;
+          const secAngle = (secondsVal / 60) * Math.PI * 2 - Math.PI / 2;
+
+          ctx.save();
+          ctx.strokeStyle = config.textColor || '#FFFFFF';
+          ctx.lineCap = 'round';
+
+          // Ponteiro das Horas
+          ctx.lineWidth = Math.max(6, Math.round(radius * 0.048));
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(hourAngle) * (radius * 0.46), cy + Math.sin(hourAngle) * (radius * 0.46));
+          ctx.stroke();
+
+          // Ponteiro dos Minutos
+          ctx.lineWidth = Math.max(5, Math.round(radius * 0.04));
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(minAngle) * (radius * 0.66), cy + Math.sin(minAngle) * (radius * 0.66));
+          ctx.stroke();
+
+          // Ponteiro dos Segundos (apenas se "Mostrar segundos" estiver marcado)
+          if (config.showSeconds) {
+            ctx.lineWidth = Math.max(2, Math.round(radius * 0.018));
+            ctx.globalAlpha = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(cx + Math.cos(secAngle) * (radius * 0.74), cy + Math.sin(secAngle) * (radius * 0.74));
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+
+          // Pino central
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(6, Math.round(radius * 0.055)), 0, Math.PI * 2);
+          ctx.fillStyle = config.textColor || '#FFFFFF';
+          ctx.fill();
+          ctx.restore();
+
+          // Data (se ativada)
+          if (config.showDate) {
+            ctx.fillStyle = dateColor;
+            ctx.font = `600 ${dateFontSize}px ${fontFamily}`;
+            applyTextEffect(dateColor, dateFontSize);
+            paintText(dateText, dateX, dateY, dateFontSize);
+          }
+
+          ctx.restore();
+        } else {
+          // ============================================================
+          // MODO RELÓGIO DIGITAL (TEXTO SOLTO E PLAQUINHAS)
+          // ============================================================
+
+          // 5.5. Plaquinha única (Instagram, WhatsApp, TikTok)
+          if (config.badgeStyle && config.badgeStyle !== 'none' && config.badgeStyle !== 'flip') {
+            let boxLeft = clockStartX;
+            let boxRight = clockStartX + clockTotalWidth;
+            let boxTop = clockY - fontSize * 0.55;
+            let boxBottom = clockY + fontSize * 0.55;
+
+            if (config.showDate) {
+              boxLeft = Math.min(boxLeft, dateX - dateWidth / 2);
+              boxRight = Math.max(boxRight, dateX + dateWidth / 2);
+              boxTop = Math.min(boxTop, dateY - dateFontSize * 0.55);
+              boxBottom = Math.max(boxBottom, dateY + dateFontSize * 0.55);
+            }
+
+            const padX = Math.round(fontSize * (config.badgeStyle === 'whatsapp' ? 0.42 : 0.34));
+            const padY = Math.round(fontSize * (config.badgeStyle === 'whatsapp' ? 0.22 : 0.26));
+            const rectX = boxLeft - padX;
+            const rectY = boxTop - padY;
+            const rectW = boxRight - boxLeft + padX * 2;
+            const rectH = boxBottom - boxTop + padY * 2;
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+            ctx.shadowBlur = Math.round(fontSize * 0.18);
+            ctx.shadowOffsetY = Math.round(fontSize * 0.05);
+
+            if (config.badgeStyle === 'instagram') {
+              drawRoundedBox(rectX, rectY, rectW, rectH, Math.round(fontSize * 0.22));
+              ctx.fillStyle = config.badgeColor || '#18181B';
+              ctx.fill();
+              ctx.shadowColor = 'transparent';
+              ctx.lineWidth = Math.max(2, Math.round(fontSize * 0.025));
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+              ctx.stroke();
+            } else if (config.badgeStyle === 'whatsapp') {
+              drawRoundedBox(rectX, rectY, rectW, rectH, rectH / 2);
+              ctx.fillStyle = config.badgeColor || '#18181B';
+              ctx.fill();
+            } else if (config.badgeStyle === 'tiktok') {
+              ctx.shadowColor = 'transparent';
+              drawRoundedBox(rectX - fontSize * 0.04, rectY - fontSize * 0.04, rectW, rectH, Math.round(fontSize * 0.16));
+              ctx.fillStyle = '#25F4EE';
+              ctx.fill();
+              drawRoundedBox(rectX + fontSize * 0.04, rectY + fontSize * 0.04, rectW, rectH, Math.round(fontSize * 0.16));
+              ctx.fillStyle = '#FE2C55';
+              ctx.fill();
+              drawRoundedBox(rectX, rectY, rectW, rectH, Math.round(fontSize * 0.16));
+              ctx.fillStyle = config.badgeColor || '#18181B';
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          // 6. Desenha a Hora (dígito a dígito)
+          ctx.fillStyle = config.textColor;
+          ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+          applyTextEffect(config.textColor, fontSize);
+
+          let cursorX = clockStartX;
+          for (const token of tokens) {
+            if (config.badgeStyle === 'flip') {
+              // No estilo Flip da foto, oculta os ":" e mantém apenas o espaço entre horas e minutos
+              if (token.text === ':') {
+                cursorX += token.width;
+                continue;
+              }
+
+              const cardPad = Math.max(4, Math.round(fontSize * 0.04));
+              const cardX = cursorX + cardPad;
+              const cardW = token.width - cardPad * 2;
+              const cardH = Math.round(fontSize * 1.32);
+              const cardY = clockY - cardH / 2;
+              const cardR = Math.round(fontSize * 0.16);
+              const splitGap = Math.max(3, Math.round(fontSize * 0.032));
+
+              // Desenha o cartão Flip (parte de cima levemente mais escura, baixo mais clara)
+              ctx.save();
+              drawRoundedBox(cardX, cardY, cardW, cardH, cardR);
+              ctx.fillStyle = config.badgeColor || '#5B8A72';
+              ctx.fill();
+
+              // Destaque sutil na metade inferior do cartão
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(cardX, clockY, cardW, cardH / 2);
+              ctx.clip();
+              drawRoundedBox(cardX, cardY, cardW, cardH, cardR);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+              ctx.fill();
+              ctx.restore();
+              ctx.restore();
+
+              // Desenha o número
+              const charCenterX = cursorX + token.width / 2;
+              paintText(token.text, charCenterX, clockY, fontSize);
+
+              // Fenda central horizontal (na cor do fundo, cortando o cartão e o número como na foto)
+              ctx.save();
+              ctx.fillStyle = config.bgColor || '#000000';
+              ctx.fillRect(cardX - 2, clockY - splitGap / 2, cardW + 4, splitGap);
+              ctx.restore();
+
+              cursorX += token.width;
+            } else {
+              const charCenterX = cursorX + token.width / 2;
+              const yOffset = token.text === ':' ? -fontSize * 0.05 : 0;
+              paintText(token.text, charCenterX, clockY + yOffset, fontSize);
+              cursorX += token.width;
+            }
+          }
+
+          if (ampmPart) {
+            cursorX += spaceSlot;
+            ctx.font = `${fontWeight} ${suffixFontSize}px ${fontFamily}`;
+            paintText(ampmPart, cursorX + suffixWidth / 2, clockY + fontSize * 0.12, suffixFontSize);
+          }
+
+          // 7. Desenha a Data (se ativada)
+          if (config.showDate) {
+            ctx.fillStyle = dateColor;
+            ctx.font = `600 ${dateFontSize}px ${fontFamily}`;
+            applyTextEffect(dateColor, dateFontSize);
+            paintText(dateText, dateX, dateY, dateFontSize);
+          }
+
+          ctx.restore();
+        }
+
+        // Atualiza indicadores do monitor
+        const dur = Math.max(1, Number(config.durationSec) || 1);
+        const elapsedSec = clamped * dur;
+        simulatedClockBadge.textContent = clockText;
+        if (config.showDate) {
+          simulatedDateBadge.textContent = dateText;
+          simulatedDateBadge.classList.remove('hidden');
+        } else {
+          simulatedDateBadge.classList.add('hidden');
+        }
+        previewTimeLabel.textContent = `${elapsedSec.toFixed(2)}s / ${dur.toFixed(2)}s`;
+        scrubberPctLabel.textContent = `${Math.round(clamped * 100)}%`;
+        if (!runtime.isRecording) {
+          previewScrubber.value = Math.round(clamped * 1000);
+        }
+      }
+
+      // ==========================================
+      // 9. PLAYER DE PREVIEW E EXPORTAÇÃO (VÍDEO + PNG)
+      // ==========================================
+      function stopPreviewAnimation() {
+        runtime.isPreviewPlaying = false;
+        if (runtime.animFrameId) {
+          cancelAnimationFrame(runtime.animFrameId);
+          runtime.animFrameId = null;
+        }
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        testAnimLabel.textContent = 'Testar Preview';
+      }
+
+      function startPreviewAnimation() {
+        if (runtime.isRecording) return;
+        runtime.isPreviewPlaying = true;
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        testAnimLabel.textContent = 'Pausar Preview';
+
+        const durationMs = Math.max(1, Number(config.durationSec) || 1) * 1000;
+        const startPerf = performance.now() - runtime.currentProgress * durationMs;
+
+        function step(now) {
+          if (!runtime.isPreviewPlaying) return;
+          const elapsed = now - startPerf;
+          const progress = (elapsed % durationMs) / durationMs;
+          runtime.currentProgress = progress;
+          drawFrame(progress);
+          runtime.animFrameId = requestAnimationFrame(step);
+        }
+
+        runtime.animFrameId = requestAnimationFrame(step);
+      }
+
+      testAnimBtn.addEventListener('click', () => {
+        if (runtime.isRecording) return;
+        if (runtime.isPreviewPlaying) {
+          stopPreviewAnimation();
+        } else {
+          if (runtime.currentProgress >= 0.99) runtime.currentProgress = 0;
+          startPreviewAnimation();
+        }
+      });
+
+      previewScrubber.addEventListener('input', (e) => {
+        if (runtime.isRecording) return;
+        if (runtime.isPreviewPlaying) stopPreviewAnimation();
+        runtime.currentProgress = Number(e.target.value) / 1000;
+        drawFrame(runtime.currentProgress);
+      });
+
+      // Download de frame em PNG
+      downloadPngBtn.addEventListener('click', () => {
+        try {
+          drawFrame(runtime.currentProgress);
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = `frame-relogio-${config.aspect}.png`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showStatus('Frame em PNG baixado! Use-o para testar o posicionamento no seu editor.', 'success');
+        } catch (err) {
+          showStatus('Não foi possível exportar o PNG.', 'error');
+        }
+      });
+
+      function getSupportedMimeType() {
+        if (typeof MediaRecorder === 'undefined') return null;
+        const candidates = [
+          'video/mp4;codecs=avc1.42E01E',
+          'video/mp4;codecs=avc1',
+          'video/mp4',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm',
+        ];
+        for (const mime of candidates) {
+          if (MediaRecorder.isTypeSupported(mime)) return mime;
+        }
+        return '';
+      }
+
+      function setControlsDisabled(disabled) {
+        document.querySelectorAll('aside input, aside select, aside button, #videoFileInput').forEach((el) => {
+          el.disabled = disabled;
+          el.classList.toggle('opacity-60', disabled);
+        });
+        testAnimBtn.disabled = disabled;
+        generateVideoBtn.disabled = disabled;
+        downloadPngBtn.disabled = disabled;
+        previewScrubber.disabled = disabled;
+      }
+
+      function buildFilename(extension) {
+        const bounds = computeTimeBounds();
+        const s = formatClockString(bounds.startSec, false).replace(/[:\s]/g, 'h').replace(/h(AM|PM)/, '$1');
+        const e = formatClockString(bounds.endSec, false).replace(/[:\s]/g, 'h').replace(/h(AM|PM)/, '$1');
+        return `relogio-timelapse-${s}-${e}.${extension}`;
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      function finishRecordingCleanup() {
+        runtime.isRecording = false;
+        if (runtime.animFrameId) {
+          cancelAnimationFrame(runtime.animFrameId);
+          runtime.animFrameId = null;
+        }
+        recordingProgressBox.classList.add('hidden');
+        setControlsDisabled(false);
+        runtime.currentProgress = 0;
+        drawFrame(0);
+      }
+
+      function startVideoRecording() {
+        hideStatus();
+        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+          showStatus('Seu navegador não suporta exportação direta de vídeo. Use Safari atualizado, Chrome ou Edge.', 'error');
+          return;
+        }
+
+        const mimeType = getSupportedMimeType();
+        if (mimeType === null) {
+          showStatus('Nenhum codec de vídeo compatível foi encontrado neste navegador.', 'error');
+          return;
+        }
+
+        stopPreviewAnimation();
+        runtime.isRecording = true;
+        runtime.recordingCancelled = false;
+        runtime.recordedChunks = [];
+        setControlsDisabled(true);
+
+        const totalDurationSec = Math.max(1, Number(config.durationSec) || 1);
+        const totalDurationMs = totalDurationSec * 1000;
+
+        recordingProgressBox.classList.remove('hidden');
+        recordingProgressBar.style.width = '0%';
+        recordingTimeRemaining.textContent = `Restante: ${Math.ceil(totalDurationSec)}s`;
+
+        try {
+          drawFrame(0);
+          const stream = canvas.captureStream(30);
+          const options = { videoBitsPerSecond: 10000000 }; // 10 Mbps para máxima nitidez
+          if (mimeType) options.mimeType = mimeType;
+
+          const recorder = new MediaRecorder(stream, options);
+          runtime.mediaRecorder = recorder;
+
+          recorder.ondataavailable = (event) => {
+            if (event.data && event.data.size > 0) runtime.recordedChunks.push(event.data);
+          };
+
+          recorder.onerror = () => {
+            finishRecordingCleanup();
+            showStatus('Ocorreu um erro ao gerar o vídeo. Tente novamente.', 'error');
+          };
+
+          recorder.onstop = () => {
+            stream.getTracks().forEach((t) => t.stop());
+
+            if (runtime.recordingCancelled) {
+              finishRecordingCleanup();
+              showStatus('Exportação cancelada.', 'warning');
+              return;
+            }
+
+            const finalMime = recorder.mimeType || mimeType || 'video/webm';
+            const extension = finalMime.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
+            const blob = new Blob(runtime.recordedChunks, { type: finalMime });
+
+            if (runtime.lastBlobUrl) URL.revokeObjectURL(runtime.lastBlobUrl);
+            const blobUrl = URL.createObjectURL(blob);
+            runtime.lastBlobUrl = blobUrl;
+
+            const filename = buildFilename(extension);
+            const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+
+            triggerDownload(blobUrl, filename);
+
+            resultVideo.src = blobUrl;
+            downloadAgainBtn.href = blobUrl;
+            downloadAgainBtn.download = filename;
+            resultMeta.textContent = `${filename} • ${sizeMB} MB • ${extension.toUpperCase()} (${canvas.width}×${canvas.height})`;
+            resultSection.classList.remove('hidden');
+
+            finishRecordingCleanup();
+            showStatus(`Vídeo exportado e baixado como "${filename}"!`, 'success');
+            resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          };
+
+          recorder.start(250);
+          const startPerf = performance.now();
+
+          function recordTick(now) {
+            if (!runtime.isRecording || runtime.recordingCancelled) return;
+            const elapsedMs = now - startPerf;
+            const progress = Math.min(1, elapsedMs / totalDurationMs);
+
+            drawFrame(progress);
+
+            const pct = Math.round(progress * 100);
+            const remSec = Math.max(0, Math.ceil((totalDurationMs - elapsedMs) / 1000));
+            recordingProgressBar.style.width = `${pct}%`;
+            recordingTimeRemaining.textContent = `Restante: ${remSec}s (${pct}%)`;
+            previewScrubber.value = Math.round(progress * 1000);
+
+            if (elapsedMs < totalDurationMs) {
+              runtime.animFrameId = requestAnimationFrame(recordTick);
+            } else {
+              drawFrame(1);
+              setTimeout(() => {
+                if (recorder.state === 'recording') recorder.stop();
+              }, 120);
+            }
+          }
+
+          runtime.animFrameId = requestAnimationFrame(recordTick);
+        } catch (err) {
+          console.error(err);
+          finishRecordingCleanup();
+          showStatus('Não foi possível iniciar a gravação neste navegador.', 'error');
+        }
+      }
+
+      generateVideoBtn.addEventListener('click', startVideoRecording);
+      cancelRecordBtn.addEventListener('click', () => {
+        if (!runtime.isRecording) return;
+        runtime.recordingCancelled = true;
+        if (runtime.mediaRecorder && runtime.mediaRecorder.state === 'recording') {
+          runtime.mediaRecorder.stop();
+        } else {
+          finishRecordingCleanup();
+        }
+      });
+
+      // ==========================================
+      // 10. SINCRONIZAÇÃO UI <-> CONFIGURAÇÃO
+      // ==========================================
+      function syncUIWithConfig() {
+        // Abas de modo
+        document.querySelectorAll('.calc-tab').forEach((b) => {
+          const active = b.dataset.tab === config.mode;
+          b.className = active
+            ? 'calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+            : 'calc-tab py-2 px-2 rounded-lg text-xs font-semibold transition text-center text-zinc-400 hover:text-zinc-200 border border-transparent';
+        });
+        document.querySelectorAll('.tab-panel').forEach((p) => {
+          p.classList.toggle('hidden', p.id !== `tabPanel-${config.mode}`);
+        });
+
+        startTimeInput.value = config.startTime;
+        durationInput.value = config.durationSec;
+        iphoneSpeedSelect.value = config.speedPreset;
+        calibrationBox.classList.toggle('hidden', config.speedPreset !== 'calibrate');
+        calibVideoSecInput.value = config.calibVideoSec;
+        calibRealValInput.value = config.calibRealVal;
+        calibRealUnitSelect.value = config.calibRealUnit;
+
+        manualEndTimeInput.value = config.manualEndTime;
+        elapsedHoursInput.value = config.elapsedHours;
+        elapsedMinutesInput.value = config.elapsedMinutes;
+        showSecondsCheckbox.checked = Boolean(config.showSeconds);
+
+        document.querySelectorAll('.format-btn').forEach((b) => {
+          const active = b.dataset.format === config.timeFormat;
+          b.className = active
+            ? 'format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+            : 'format-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
+
+        // Data
+        showDateToggle.checked = Boolean(config.showDate);
+        dateConfigPanel.classList.toggle('hidden', !config.showDate);
+        startDateInput.value = config.startDate || getTodayISO();
+        dateFormatSelect.value = config.dateFormat;
+        dateScaleRange.value = config.dateScale;
+        dateScaleValue.textContent = `${config.dateScale}%`;
+
+        document.querySelectorAll('.datepos-btn').forEach((b) => {
+          const active = b.dataset.datepos === config.datePos;
+          b.className = active
+            ? 'datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+            : 'datepos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
+
+        // Formato do vídeo
+        document.querySelectorAll('.aspect-btn').forEach((b) => {
+          const active = b.dataset.aspect === config.aspect;
+          b.className = active
+            ? 'aspect-btn p-2.5 rounded-xl text-left border transition bg-emerald-500/15 border-emerald-500/50 text-zinc-100'
+            : 'aspect-btn p-2.5 rounded-xl text-left border transition bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700';
+        });
+
+        // Cor de fundo
+        const bgHex = (config.bgColor || '#000000').toUpperCase();
+        bgHexInput.value = bgHex;
+        if (/^#[0-9A-F]{6}$/.test(bgHex)) bgColorPicker.value = bgHex;
+        document.querySelectorAll('.bg-swatch').forEach((sw) => {
+          const match = sw.dataset.bg.toUpperCase() === bgHex;
+          sw.classList.toggle('border-emerald-400', match);
+          sw.classList.toggle('ring-2', match);
+          sw.classList.toggle('ring-emerald-400/40', match);
+        });
+
+        // Cor da hora
+        const txtHex = (config.textColor || '#FFFFFF').toUpperCase();
+        colorHexLabel.textContent = txtHex;
+        if (/^#[0-9A-F]{6}$/.test(txtHex)) textColorPicker.value = txtHex;
+        document.querySelectorAll('.color-swatch').forEach((sw) => {
+          const match = sw.dataset.color.toUpperCase() === txtHex;
+          sw.classList.toggle('border-emerald-400', match);
+          sw.classList.toggle('ring-2', match);
+          sw.classList.toggle('ring-emerald-400/40', match);
+        });
+
+        // Cor da data
+        useCustomDateColorCheckbox.checked = Boolean(config.useCustomDateColor);
+        customDateColorRow.classList.toggle('hidden', !config.useCustomDateColor);
+        const dtHex = (config.dateColor || '#22D3EE').toUpperCase();
+        dateColorHexLabel.textContent = dtHex;
+        if (/^#[0-9A-F]{6}$/.test(dtHex)) dateColorPicker.value = dtHex;
+
+        // Fonte e efeitos
+        fontStyleSelect.value = config.fontStyle;
+        document.querySelectorAll('.effect-btn').forEach((b) => {
+          const active = b.dataset.effect === config.textEffect;
+          b.className = active
+            ? 'effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+            : 'effect-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
+        strokeConfigRow.classList.toggle('hidden', config.textEffect !== 'stroke');
+        const stHex = (config.strokeColor || '#000000').toUpperCase();
+        strokeColorLabel.textContent = stHex;
+        strokeColorPicker.value = stHex;
+        // Plaquinha / Sticker
+        badgeStyleSelect.value = config.badgeStyle || 'none';
+        badgeConfigRow.classList.toggle('hidden', !config.badgeStyle || config.badgeStyle === 'none');
+        const bdHex = (config.badgeColor || '#18181B').toUpperCase();
+        badgeColorLabel.textContent = bdHex;
+        badgeColorPicker.value = bdHex;
+
+        // Tamanho e posição vertical
+        fontSizeRange.value = config.fontScale;
+        fontSizeValue.textContent = `${config.fontScale}%`;
+        document.querySelectorAll('.pos-btn').forEach((b) => {
+          const active = b.dataset.pos === config.verticalPos;
+          b.className = active
+            ? 'pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+            : 'pos-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
+
+        updateCanvasDimensions();
+        updateSummaryUI();
+        updateBgTip();
+        renderModelsUI();
+        if (!runtime.isPreviewPlaying && !runtime.isRecording) {
+          drawFrame(runtime.currentProgress);
+        }
+      }
+
+      function onConfigChange(redrawCanvas = true) {
+        updateSummaryUI();
+        updateBgTip();
+        persistState();
+        if (redrawCanvas && !runtime.isPreviewPlaying && !runtime.isRecording) {
+          drawFrame(runtime.currentProgress);
+        }
+      }
+
+      // ==========================================
+      // 11. LISTENERS DE CONTROLES
+      // ==========================================
+      document.querySelectorAll('.calc-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.mode = btn.dataset.tab;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      startTimeInput.addEventListener('input', (e) => {
+        config.startTime = e.target.value || '00:00';
+        onConfigChange();
+      });
+
+      durationInput.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!isNaN(val) && val > 0) {
+          config.durationSec = Math.max(1, Math.min(300, val));
+          onConfigChange();
+        }
+      });
+
+      durationInput.addEventListener('blur', () => {
+        const val = parseFloat(durationInput.value);
+        config.durationSec = Number((isNaN(val) ? 15 : Math.max(1, Math.min(300, val))).toFixed(2));
+        durationInput.value = config.durationSec;
+        onConfigChange();
+      });
+
+      iphoneSpeedSelect.addEventListener('change', (e) => {
+        config.speedPreset = e.target.value;
+        calibrationBox.classList.toggle('hidden', config.speedPreset !== 'calibrate');
+        onConfigChange();
+      });
+
+      calibVideoSecInput.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v) && v > 0) {
+          config.calibVideoSec = v;
+          onConfigChange();
+        }
+      });
+
+      calibRealValInput.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        if (!isNaN(v) && v > 0) {
+          config.calibRealVal = v;
+          onConfigChange();
+        }
+      });
+
+      calibRealUnitSelect.addEventListener('change', (e) => {
+        config.calibRealUnit = e.target.value;
+        onConfigChange();
+      });
+
+      manualEndTimeInput.addEventListener('input', (e) => {
+        config.manualEndTime = e.target.value || '00:00';
+        onConfigChange();
+      });
+
+      manual24hBtn.addEventListener('click', () => {
+        config.startTime = '00:00';
+        config.manualEndTime = '00:00';
+        syncUIWithConfig();
+        persistState();
+      });
+
+      elapsedHoursInput.addEventListener('input', (e) => {
+        config.elapsedHours = Math.max(0, Math.min(72, parseInt(e.target.value, 10) || 0));
+        onConfigChange();
+      });
+
+      elapsedMinutesInput.addEventListener('input', (e) => {
+        config.elapsedMinutes = Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0));
+        onConfigChange();
+      });
+
+      elapsed24hBtn.addEventListener('click', () => {
+        config.elapsedHours = 24;
+        config.elapsedMinutes = 0;
+        syncUIWithConfig();
+        persistState();
+      });
+
+      document.querySelectorAll('.format-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.timeFormat = btn.dataset.format;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      showSecondsCheckbox.addEventListener('change', (e) => {
+        config.showSeconds = e.target.checked;
+        onConfigChange();
+      });
+
+      // Data
+      showDateToggle.addEventListener('change', (e) => {
+        config.showDate = e.target.checked;
+        dateConfigPanel.classList.toggle('hidden', !config.showDate);
+        onConfigChange();
+      });
+
+      startDateInput.addEventListener('input', (e) => {
+        config.startDate = e.target.value || getTodayISO();
+        onConfigChange();
+      });
+
+      dateFormatSelect.addEventListener('change', (e) => {
+        config.dateFormat = e.target.value;
+        onConfigChange();
+      });
+
+      document.querySelectorAll('.datepos-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.datePos = btn.dataset.datepos;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      dateScaleRange.addEventListener('input', (e) => {
+        config.dateScale = parseInt(e.target.value, 10);
+        dateScaleValue.textContent = `${config.dateScale}%`;
+        onConfigChange();
+      });
+
+      // Formato do vídeo
+      document.querySelectorAll('.aspect-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.aspect = btn.dataset.aspect;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      // Cor de fundo
+      function setBgColor(hex) {
+        const clean = hex.trim().toUpperCase();
+        if (!/^#[0-9A-F]{6}$/.test(clean)) return;
+        config.bgColor = clean;
+        syncUIWithConfig();
+        persistState();
+      }
+
+      document.querySelectorAll('.bg-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => setBgColor(sw.dataset.bg));
+      });
+      bgColorPicker.addEventListener('input', (e) => setBgColor(e.target.value));
+      bgHexInput.addEventListener('input', (e) => {
+        let val = e.target.value.trim().toUpperCase();
+        if (val && !val.startsWith('#')) val = '#' + val;
+        if (/^#[0-9A-F]{6}$/.test(val)) {
+          setBgColor(val);
+        }
+      });
+
+      // Cor da hora
+      function setTextColor(hex) {
+        config.textColor = hex.toUpperCase();
+        syncUIWithConfig();
+        persistState();
+      }
+
+      document.querySelectorAll('.color-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => setTextColor(sw.dataset.color));
+      });
+      textColorPicker.addEventListener('input', (e) => setTextColor(e.target.value));
+
+      // Cor da data
+      useCustomDateColorCheckbox.addEventListener('change', (e) => {
+        config.useCustomDateColor = e.target.checked;
+        customDateColorRow.classList.toggle('hidden', !config.useCustomDateColor);
+        onConfigChange();
+      });
+
+      dateColorPicker.addEventListener('input', (e) => {
+        config.dateColor = e.target.value.toUpperCase();
+        dateColorHexLabel.textContent = config.dateColor;
+        onConfigChange();
+      });
+
+      // Fonte, efeitos e posição
+      fontStyleSelect.addEventListener('change', (e) => {
+        config.fontStyle = e.target.value;
+        onConfigChange();
+      });
+
+      document.querySelectorAll('.effect-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.textEffect = btn.dataset.effect;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      strokeColorPicker.addEventListener('input', (e) => {
+        config.strokeColor = e.target.value.toUpperCase();
+        strokeColorLabel.textContent = config.strokeColor;
+        onConfigChange();
+      });
+
+      badgeStyleSelect.addEventListener('change', (e) => {
+        config.badgeStyle = e.target.value;
+        badgeConfigRow.classList.toggle('hidden', config.badgeStyle === 'none');
+        onConfigChange();
+      });
+
+      badgeColorPicker.addEventListener('input', (e) => {
+        config.badgeColor = e.target.value.toUpperCase();
+        badgeColorLabel.textContent = config.badgeColor;
+        onConfigChange();
+      });
+
+      fontSizeRange.addEventListener('input', (e) => {
+        config.fontScale = parseInt(e.target.value, 10);
+        fontSizeValue.textContent = `${config.fontScale}%`;
+        onConfigChange();
+      });
+
+      document.querySelectorAll('.pos-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.verticalPos = btn.dataset.pos;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      // ==========================================
+      // 12. INICIALIZAÇÃO
+      // ==========================================
+      loadFromStorage();
+      syncUIWithConfig();
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          drawFrame(runtime.currentProgress);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -408,7 +408,16 @@
               <p id="resultMeta" class="text-xs text-zinc-400">Arquivo pronto para download</p>
             </div>
           </div>
-
+<button
+            id="shareToPhotosBtn"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-zinc-950 transition shadow-md"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"></path>
+            </svg>
+            Salvar na Fototeca
+          </button>
           <a
             id="downloadAgainBtn"
             href="#"
@@ -1105,6 +1114,8 @@
         mediaRecorder: null,
         recordedChunks: [],
         lastBlobUrl: null,
+        lastBlob: null,
+        lastFilename: '',
         recordingCancelled: false,
         savePulseTimer: null,
       };
@@ -1224,6 +1235,7 @@
       const resultVideo = document.getElementById('resultVideo');
       const resultMeta = document.getElementById('resultMeta');
       const downloadAgainBtn = document.getElementById('downloadAgainBtn');
+      const shareToPhotosBtn = document.getElementById('shareToPhotosBtn');
 
       // ==========================================
       // 3. MENSAGENS DE STATUS (SEM alert())
@@ -2407,8 +2419,6 @@
 function getSupportedMimeType() {
         if (typeof MediaRecorder === 'undefined') return null;
         const candidates = [
-          'video/mp4;codecs=avc1.42E01E',
-          'video/mp4;codecs=avc1',
           'video/mp4',
           'video/webm;codecs=h264',
           'video/webm;codecs=vp8',
@@ -2510,9 +2520,9 @@ function getSupportedMimeType() {
           }
 
           drawFrame(0);
-// 2. Máxima qualidade (12 Mbps) sincronizada com os quadros reais do vídeo
+// 2. Máxima qualidade equilibrada para o hardware do iPhone (8 Mbps)
           const stream = canvas.captureStream(30);
-          const options = { videoBitsPerSecond: 12000000 };
+          const options = { videoBitsPerSecond: 8000000 };
           if (mimeType) options.mimeType = mimeType;
 
           const recorder = new MediaRecorder(stream, options);
@@ -2545,6 +2555,8 @@ function getSupportedMimeType() {
             runtime.lastBlobUrl = blobUrl;
 
             const filename = buildFilename(extension);
+            runtime.lastBlob = blob;
+            runtime.lastFilename = filename;
             const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
 
             triggerDownload(blobUrl, filename);
@@ -2586,41 +2598,25 @@ function getSupportedMimeType() {
             }
           }
 
-          if (useVideo && typeof runtime.bgVideo.requestVideoFrameCallback === 'function') {
-            function onVideoFrame(now, metadata) {
-              if (!runtime.isRecording || runtime.recordingCancelled) return;
-              const progress = Math.min(1, metadata.mediaTime / totalDurationSec);
-              drawFrame(progress);
-              updateProgressUI(now, progress);
+          function recordTick(now) {
+            if (!runtime.isRecording || runtime.recordingCancelled) return;
+            const progress = useVideo
+              ? Math.min(1, runtime.bgVideo.currentTime / totalDurationSec)
+              : Math.min(1, (now - startPerf) / totalDurationMs);
+            const finished = useVideo
+              ? runtime.bgVideo.ended || progress >= 0.998
+              : now - startPerf >= totalDurationMs;
 
-              if (!runtime.bgVideo.ended && progress < 0.998) {
-                runtime.bgVideo.requestVideoFrameCallback(onVideoFrame);
-              } else {
-                finishNow();
-              }
+            drawFrame(progress);
+            updateProgressUI(now, progress);
+
+            if (!finished) {
+              runtime.animFrameId = requestAnimationFrame(recordTick);
+            } else {
+              finishNow();
             }
-            runtime.bgVideo.requestVideoFrameCallback(onVideoFrame);
-          } else {
-            function recordTick(now) {
-              if (!runtime.isRecording || runtime.recordingCancelled) return;
-              const progress = useVideo
-                ? Math.min(1, runtime.bgVideo.currentTime / totalDurationSec)
-                : Math.min(1, (now - startPerf) / totalDurationMs);
-              const finished = useVideo
-                ? runtime.bgVideo.ended || progress >= 0.998
-                : now - startPerf >= totalDurationMs;
-
-              drawFrame(progress);
-              updateProgressUI(now, progress);
-
-              if (!finished) {
-                runtime.animFrameId = requestAnimationFrame(recordTick);
-              } else {
-                finishNow();
-              }
-            }
-            runtime.animFrameId = requestAnimationFrame(recordTick);
           }
+          runtime.animFrameId = requestAnimationFrame(recordTick);
         } catch (err) {
           console.error(err);
           finishRecordingCleanup();
@@ -2628,6 +2624,27 @@ function getSupportedMimeType() {
         }
       }
       generateVideoBtn.addEventListener('click', startVideoRecording);
+      shareToPhotosBtn.addEventListener('click', async () => {
+        if (!runtime.lastBlob) return;
+        const file = new File([runtime.lastBlob], runtime.lastFilename || 'relogio-timelapse.mp4', {
+          type: runtime.lastBlob.type || 'video/mp4',
+        });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Relógio Timelapse',
+            });
+          } catch (err) {
+            if (err.name !== 'AbortError') {
+              showStatus('Não foi possível abrir o menu de compartilhamento. Use "Baixar Novamente" e salve pelo app Arquivos.', 'warning');
+            }
+          }
+        } else {
+          showStatus('Neste navegador, salve pelo botão "Baixar Novamente", abra o vídeo no app Arquivos e toque em Compartilhar > Salvar Vídeo.', 'info');
+        }
+      });
       cancelRecordBtn.addEventListener('click', () => {
         if (!runtime.isRecording) return;
         runtime.recordingCancelled = true;

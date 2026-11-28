@@ -265,6 +265,11 @@
               class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-300 border border-zinc-700/70">
               1080 × 1920
             </span>
+            <button id="toggleSafeGuidesBtn" type="button"
+              class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/70 transition"
+              title="Mostrar/ocultar margens seguras do TikTok e Reels">
+              Guias Reels
+            </button>
           </div>
           <div class="flex items-center gap-2.5 text-xs tabular-nums">
             <span id="simulatedDateBadge"
@@ -325,7 +330,17 @@
               </button>
             </div>
           </div>
-
+          <!-- Modo de Exportação -->
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-export-mode="quality"
+              class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+              Qualidade Máxima (30 fps cravados)
+            </button>
+            <button type="button" data-export-mode="fast"
+              class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+              Exportação Rápida (Tempo real)
+            </button>
+          </div>
           <!-- Botões de Ação -->
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <button id="testAnimBtn" type="button"
@@ -458,7 +473,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
             <label for="startTime" class="block text-xs font-medium text-zinc-400">Hora Inicial</label>
-            <input id="startTime" type="time" value="20:25"
+            <input id="startTime" type="time" step="1" value="20:25:00"
               class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-zinc-100 font-mono text-sm tabular-nums" />
           </div>
 
@@ -884,13 +899,22 @@
             <option value="analog">Relógio Analógico (Ponteiros)</option>
           </select>
 
-          <div id="badgeConfigRow"
-            class="hidden flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800">
-            <span class="text-xs text-zinc-400">Cor da Plaquinha</span>
-            <div class="flex items-center gap-2">
-              <span id="badgeColorLabel" class="text-xs font-mono text-zinc-300 uppercase">#18181B</span>
-              <input id="badgeColorPicker" type="color" value="#18181B"
-                class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+          <div id="badgeConfigRow" class="hidden space-y-2.5 p-3 rounded-xl bg-zinc-950 border border-zinc-800">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs text-zinc-400">Cor da Plaquinha</span>
+              <div class="flex items-center gap-2">
+                <span id="badgeColorLabel" class="text-xs font-mono text-zinc-300 uppercase">#18181B</span>
+                <input id="badgeColorPicker" type="color" value="#18181B"
+                  class="w-7 h-7 rounded-lg bg-transparent border border-zinc-700 cursor-pointer p-0.5" />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="badgeOpacityRange" class="text-xs text-zinc-400">Opacidade da Plaquinha</label>
+                <span id="badgeOpacityValue" class="text-xs font-mono text-zinc-300 tabular-nums">85%</span>
+              </div>
+              <input id="badgeOpacityRange" type="range" min="25" max="100" value="85"
+                class="w-full accent-emerald-400 cursor-pointer" />
             </div>
           </div>
         </div>
@@ -999,6 +1023,11 @@
           verticalPos: 'center', // 'top' | 'center' | 'bottom'
           posX: 0.5, // Posição horizontal livre (0 a 1)
           posY: 0.5, // Posição vertical livre (0 a 1)
+
+          badgeOpacity: 85,
+          showSafeGuides: false,
+          exportMode: 'quality', // 'quality' | 'fast'
+
         };
       }
 
@@ -1073,6 +1102,11 @@
         lastFilename: '',
         recordingCancelled: false,
         savePulseTimer: null,
+        bgFile: null,
+        bgHasAudio: false,
+        isExportingPng: false,
+        audioCtx: null,
+        mediaElementSource: null,
       };
 
       // ==========================================
@@ -1192,6 +1226,10 @@
       const downloadAgainBtn = document.getElementById('downloadAgainBtn');
       const shareToPhotosBtn = document.getElementById('shareToPhotosBtn');
 
+      const badgeOpacityRange = document.getElementById('badgeOpacityRange');
+      const badgeOpacityValue = document.getElementById('badgeOpacityValue');
+      const toggleSafeGuidesBtn = document.getElementById('toggleSafeGuidesBtn');
+
       // ==========================================
       // 3. MENSAGENS DE STATUS (SEM alert())
       // ==========================================
@@ -1303,7 +1341,7 @@
             btn.appendChild(dot);
             btn.appendChild(label);
 
-btn.addEventListener('click', () => {
+            btn.addEventListener('click', () => {
               activeModelId = model.id;
               const hadVideo = Boolean(runtime.bgVideo);
               const prevStartDate = config.startDate;
@@ -1456,10 +1494,11 @@ btn.addEventListener('click', () => {
       // 5. LÓGICA DE TEMPO, CALIBRAÇÃO E DATA
       // ==========================================
       function parseTimeToSeconds(timeStr) {
-        const parts = (timeStr || '00:00').split(':');
+        const parts = (timeStr || '00:00:00').split(':');
         const h = parseInt(parts[0], 10) || 0;
         const m = parseInt(parts[1], 10) || 0;
-        return h * 3600 + m * 60;
+        const s = parseInt(parts[2], 10) || 0;
+        return h * 3600 + m * 60 + s;
       }
 
       function getEffectiveCalibrationMultiplier() {
@@ -1852,9 +1891,12 @@ btn.addEventListener('click', () => {
           const hh = String(refDate.getHours()).padStart(2, '0');
           const mm = String(refDate.getMinutes()).padStart(2, '0');
 
+          const ss = String(refDate.getSeconds()).padStart(2, '0');
           config.startDate = `${y}-${m}-${d}`;
-          config.startTime = `${hh}:${mm}`;
-          msg += ` Data/hora (${metaSource}): ${d}/${m}/${y} às ${hh}:${mm}.`;
+          config.startTime = `${hh}:${mm}:${ss}`;
+          runtime.bgFile = file;
+          runtime.bgHasAudio = Boolean(metaInfo.hasAudioTrack);
+          msg += ` Data/hora (${metaSource}): ${d}/${m}/${y} às ${hh}:${mm}:${ss}.`;
         }
 
         videoExtractStatus.textContent = msg;
@@ -1894,6 +1936,9 @@ btn.addEventListener('click', () => {
           runtime.bgVideoUrl = null;
         }
         runtime.useBgVideo = false;
+        runtime.bgFile = null;
+        runtime.bgHasAudio = false;
+        runtime.mediaElementSource = null;
         bgVideoControls.classList.add('hidden');
         videoExtractStatus.textContent = 'Vídeo removido. Voltando para o fundo colorido sólido.';
         drawFrame(runtime.currentProgress);
@@ -2142,7 +2187,7 @@ btn.addEventListener('click', () => {
         // ============================================================
         if (config.badgeStyle === 'analog') {
           const radius = Math.round(Math.min(w, h) * 0.27 * (config.fontScale / 100));
-          const cx = w / 2;
+          const cx = anchorX;
           let cy = anchorY;
 
           // Ajusta posição vertical se a data estiver ativada
@@ -2153,11 +2198,12 @@ btn.addEventListener('click', () => {
             } else {
               dateY = cy + radius + analogDateGap;
             }
-            dateX = w / 2;
+            dateX = anchorX;
           }
 
-          // Círculo de fundo do relógio (usa a Cor da Plaquinha)
+          // Círculo de fundo do relógio (usa a Cor e Opacidade da Plaquinha)
           ctx.save();
+          ctx.globalAlpha = (config.badgeOpacity ?? 85) / 100;
           ctx.beginPath();
           ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.fillStyle = config.badgeColor || '#8FA89B';
@@ -2265,6 +2311,7 @@ btn.addEventListener('click', () => {
             ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
             ctx.shadowBlur = Math.round(fontSize * 0.18);
             ctx.shadowOffsetY = Math.round(fontSize * 0.05);
+            ctx.globalAlpha = (config.badgeOpacity ?? 85) / 100;
 
             if (config.badgeStyle === 'instagram') {
               drawRoundedBox(rectX, rectY, rectW, rectH, Math.round(fontSize * 0.22));
@@ -2318,6 +2365,7 @@ btn.addEventListener('click', () => {
               // Desenha o cartão Flip (parte de cima levemente mais escura, baixo mais clara)
               ctx.save();
               drawRoundedBox(cardX, cardY, cardW, cardH, cardR);
+              ctx.globalAlpha = (config.badgeOpacity ?? 85) / 100;
               ctx.fillStyle = config.badgeColor || '#5B8A72';
               ctx.fill();
 
@@ -2367,7 +2415,34 @@ btn.addEventListener('click', () => {
 
           ctx.restore();
         }
+        if (config.showSafeGuides && !runtime.isRecording && !runtime.isExportingPng) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([12, 10]);
 
+          if (config.aspect === 'vertical') {
+            const topSafe = h * 0.13;
+            const bottomSafe = h * 0.78;
+            const rightSafe = w * 0.84;
+            ctx.fillRect(0, 0, w, topSafe);
+            ctx.fillRect(0, bottomSafe, w, h - bottomSafe);
+            ctx.fillRect(rightSafe, topSafe, w - rightSafe, bottomSafe - topSafe);
+            ctx.strokeRect(w * 0.05, topSafe, rightSafe - w * 0.05, bottomSafe - topSafe);
+          } else {
+            ctx.strokeRect(w * 0.06, h * 0.08, w * 0.88, h * 0.84);
+          }
+
+          ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+          ctx.beginPath();
+          ctx.moveTo(w / 2, 0);
+          ctx.lineTo(w / 2, h);
+          ctx.moveTo(0, h / 2);
+          ctx.lineTo(w, h / 2);
+          ctx.stroke();
+          ctx.restore();
+        }
         // Atualiza indicadores do monitor apenas fora da gravação (evita travamentos)
         if (!runtime.isRecording) {
           const dur = Math.max(1, Number(config.durationSec) || 1);
@@ -2465,8 +2540,11 @@ btn.addEventListener('click', () => {
       // Download de frame em PNG
       downloadPngBtn.addEventListener('click', () => {
         try {
+          runtime.isExportingPng = true;
           drawFrame(runtime.currentProgress);
           const dataUrl = canvas.toDataURL('image/png');
+          runtime.isExportingPng = false;
+          drawFrame(runtime.currentProgress);
           const a = document.createElement('a');
           a.href = dataUrl;
           a.download = `frame-relogio-${config.aspect}.png`;
@@ -2529,13 +2607,14 @@ btn.addEventListener('click', () => {
         setControlsDisabled(false);
         if (runtime.bgVideo) {
           runtime.bgVideo.pause();
+          runtime.bgVideo.muted = true;
           runtime.bgVideo.currentTime = 0;
         }
         runtime.currentProgress = 0;
         drawFrame(0);
       }
 
-function seekVideoExact(videoEl, targetTime) {
+      function seekVideoExact(videoEl, targetTime) {
         return new Promise((resolve) => {
           // Aponta levemente para dentro do quadro (+8ms) para não cair na borda entre dois frames
           const safeTime = Math.max(0, Math.min(targetTime + 0.008, Math.max(0, (videoEl.duration || 0) - 0.001)));
@@ -2563,10 +2642,75 @@ function seekVideoExact(videoEl, targetTime) {
           videoEl.currentTime = safeTime;
         });
       }
+
+      async function encodeOriginalAudioToMuxer(file, muxer) {
+        const arrayBuf = await file.arrayBuffer();
+        const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const audioBuffer = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
+        await decodeCtx.close();
+
+        const sampleRate = audioBuffer.sampleRate;
+        const numberOfChannels = Math.min(2, audioBuffer.numberOfChannels);
+        const totalSamples = audioBuffer.length;
+
+        const audioEncoder = new AudioEncoder({
+          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          error: (e) => console.warn('Erro no AudioEncoder:', e),
+        });
+
+        audioEncoder.configure({
+          codec: 'mp4a.40.2',
+          sampleRate,
+          numberOfChannels,
+          bitrate: 128_000,
+        });
+
+        const chunkFrames = 1024;
+        for (let offset = 0; offset < totalSamples; offset += chunkFrames) {
+          const count = Math.min(chunkFrames, totalSamples - offset);
+          const planar = new Float32Array(count * numberOfChannels);
+          for (let ch = 0; ch < numberOfChannels; ch++) {
+            const channelData = audioBuffer.getChannelData(ch).subarray(offset, offset + count);
+            planar.set(channelData, ch * count);
+          }
+
+          const audioData = new AudioData({
+            format: 'f32-planar',
+            sampleRate,
+            numberOfFrames: count,
+            numberOfChannels,
+            timestamp: Math.round((offset / sampleRate) * 1_000_000),
+            data: planar,
+          });
+
+          audioEncoder.encode(audioData);
+          audioData.close();
+        }
+
+        await audioEncoder.flush();
+        audioEncoder.close();
+      }
+
       async function exportWithWebCodecs(useVideo, totalDurationSec) {
         const fps = 30;
         const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
         const frameDurationUs = Math.round(1_000_000 / fps);
+
+        let audioMeta = null;
+        if (useVideo && runtime.bgFile && runtime.bgHasAudio && typeof AudioEncoder !== 'undefined') {
+          try {
+            const probeCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const probeBuf = await probeCtx.decodeAudioData((await runtime.bgFile.arrayBuffer()).slice(0));
+            audioMeta = {
+              codec: 'aac',
+              sampleRate: probeBuf.sampleRate,
+              numberOfChannels: Math.min(2, probeBuf.numberOfChannels),
+            };
+            await probeCtx.close();
+          } catch (e) {
+            console.warn('Áudio não decodificável via WebCodecs:', e);
+          }
+        }
 
         const muxer = new Mp4Muxer.Muxer({
           target: new Mp4Muxer.ArrayBufferTarget(),
@@ -2575,6 +2719,7 @@ function seekVideoExact(videoEl, targetTime) {
             width: canvas.width,
             height: canvas.height,
           },
+          ...(audioMeta ? { audio: audioMeta } : {}),
           fastStart: 'in-memory',
         });
 
@@ -2647,6 +2792,10 @@ function seekVideoExact(videoEl, targetTime) {
 
         await encoder.flush();
         encoder.close();
+        if (audioMeta && runtime.bgFile) {
+          recordingTimeRemaining.textContent = 'Processando áudio original...';
+          await encodeOriginalAudioToMuxer(runtime.bgFile, muxer);
+        }
         muxer.finalize();
 
         const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
@@ -2693,8 +2842,8 @@ function seekVideoExact(videoEl, targetTime) {
         recordingProgressBar.style.width = '0%';
         recordingTimeRemaining.textContent = `Preparando...`;
 
-        // 1. Tenta exportação quadro a quadro (WebCodecs + Mp4Muxer) — zero perda de quadros
-        if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof Mp4Muxer !== 'undefined') {
+        // 1. Tenta exportação quadro a quadro (WebCodecs + Mp4Muxer) quando estiver em Qualidade Máxima
+        if (config.exportMode !== 'fast' && typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof Mp4Muxer !== 'undefined') {
           try {
             await exportWithWebCodecs(useVideo, totalDurationSec);
             return;
@@ -2726,6 +2875,25 @@ function seekVideoExact(videoEl, targetTime) {
 
           drawFrame(0);
           const stream = canvas.captureStream(30);
+          if (useVideo && runtime.bgHasAudio) {
+            try {
+              if (!runtime.audioCtx) {
+                runtime.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+              }
+              if (runtime.audioCtx.state === 'suspended') {
+                await runtime.audioCtx.resume();
+              }
+              if (!runtime.mediaElementSource) {
+                runtime.mediaElementSource = runtime.audioCtx.createMediaElementSource(runtime.bgVideo);
+              }
+              const dest = runtime.audioCtx.createMediaStreamDestination();
+              runtime.mediaElementSource.connect(dest);
+              runtime.bgVideo.muted = false;
+              dest.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+            } catch (audioErr) {
+              console.warn('Não foi possível capturar áudio no modo rápido:', audioErr);
+            }
+          }
           const options = { videoBitsPerSecond: 8000000 };
           if (mimeType) options.mimeType = mimeType;
 
@@ -2971,6 +3139,20 @@ function seekVideoExact(videoEl, targetTime) {
         const bdHex = (config.badgeColor || '#18181B').toUpperCase();
         badgeColorLabel.textContent = bdHex;
         badgeColorPicker.value = bdHex;
+        const opVal = config.badgeOpacity ?? 85;
+        badgeOpacityRange.value = opVal;
+        badgeOpacityValue.textContent = `${opVal}%`;
+
+        toggleSafeGuidesBtn.className = config.showSafeGuides
+          ? 'text-[11px] font-semibold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-500/50 transition'
+          : 'text-[11px] font-semibold px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/70 transition';
+
+        document.querySelectorAll('.export-mode-btn').forEach((b) => {
+          const active = b.dataset.exportMode === (config.exportMode || 'quality');
+          b.className = active
+            ? 'export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
+            : 'export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
 
         // Tamanho e posição vertical
         fontSizeRange.value = config.fontScale;
@@ -3240,6 +3422,26 @@ function seekVideoExact(videoEl, targetTime) {
         onConfigChange();
       });
 
+      badgeOpacityRange.addEventListener('input', (e) => {
+        config.badgeOpacity = parseInt(e.target.value, 10);
+        badgeOpacityValue.textContent = `${config.badgeOpacity}%`;
+        onConfigChange();
+      });
+
+      toggleSafeGuidesBtn.addEventListener('click', () => {
+        config.showSafeGuides = !config.showSafeGuides;
+        syncUIWithConfig();
+        persistState();
+      });
+
+      document.querySelectorAll('.export-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.exportMode = btn.dataset.exportMode;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
       fontSizeRange.addEventListener('input', (e) => {
         config.fontScale = parseInt(e.target.value, 10);
         fontSizeValue.textContent = `${config.fontScale}%`;
@@ -3287,8 +3489,12 @@ function seekVideoExact(videoEl, targetTime) {
         const rect = canvas.getBoundingClientRect();
         const dx = (e.clientX - dragStartClientX) / rect.width;
         const dy = (e.clientY - dragStartClientY) / rect.height;
-        config.posX = clampVal(dragStartPosX + dx, 0.08, 0.92);
-        config.posY = clampVal(dragStartPosY + dy, 0.06, 0.94);
+        let nextX = clampVal(dragStartPosX + dx, 0.08, 0.92);
+        let nextY = clampVal(dragStartPosY + dy, 0.06, 0.94);
+        if (Math.abs(nextX - 0.5) < 0.025) nextX = 0.5;
+        if (Math.abs(nextY - 0.5) < 0.025) nextY = 0.5;
+        config.posX = nextX;
+        config.posY = nextY;
         drawFrame(runtime.currentProgress);
       });
 
@@ -3335,8 +3541,12 @@ function seekVideoExact(videoEl, targetTime) {
           const rect = canvas.getBoundingClientRect();
           const dx = (e.touches[0].clientX - dragStartClientX) / rect.width;
           const dy = (e.touches[0].clientY - dragStartClientY) / rect.height;
-          config.posX = clampVal(dragStartPosX + dx, 0.08, 0.92);
-          config.posY = clampVal(dragStartPosY + dy, 0.06, 0.94);
+          let nextX = clampVal(dragStartPosX + dx, 0.08, 0.92);
+          let nextY = clampVal(dragStartPosY + dy, 0.06, 0.94);
+          if (Math.abs(nextX - 0.5) < 0.025) nextX = 0.5;
+          if (Math.abs(nextY - 0.5) < 0.025) nextY = 0.5;
+          config.posX = nextX;
+          config.posY = nextY;
           drawFrame(runtime.currentProgress);
         } else if (e.touches.length === 2 && pinchStartDist > 0) {
           e.preventDefault();

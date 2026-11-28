@@ -1302,15 +1302,26 @@
             btn.appendChild(dot);
             btn.appendChild(label);
 
-            btn.addEventListener('click', () => {
+btn.addEventListener('click', () => {
               activeModelId = model.id;
+              const hadVideo = Boolean(runtime.bgVideo);
+              const prevStartDate = config.startDate;
+              const prevStartTime = config.startTime;
+              const prevDuration = config.durationSec;
+
               config = { ...createDefaultConfig(), ...JSON.parse(JSON.stringify(model.config)) };
+
+              if (hadVideo) {
+                config.startDate = prevStartDate;
+                config.startTime = prevStartTime;
+                config.durationSec = prevDuration;
+              }
+
               closeModelActionForm();
               syncUIWithConfig();
               persistState();
               showStatus(`Modelo "${model.name}" carregado!`, 'info');
             });
-
             modelsList.appendChild(btn);
           });
         }
@@ -1735,8 +1746,8 @@
           }
         }
 
-        if (quickTimeDates.length > 0) return [quickTimeDates[0]];
-        if (mvhdDates.length > 0) return [mvhdDates[0]];
+        if (quickTimeDates.length > 0) return [{ date: quickTimeDates[0], source: 'QuickTime' }];
+        if (mvhdDates.length > 0) return [{ date: mvhdDates[0], source: 'mvhd' }];
         return [];
       }
       async function handleVideoFile(file) {
@@ -1812,7 +1823,10 @@
         config.durationSec = Number(Math.max(1, Math.min(300, durationSec)).toFixed(2));
         let msg = `Vídeo carregado como fundo (${config.durationSec.toFixed(2)}s).`;
 
-        const refDate = metaDates.length > 0 ? metaDates[0] : file.lastModified ? new Date(file.lastModified) : null;
+        const metaEntry = metaDates.length > 0 ? metaDates[0] : null;
+        const refDate = metaEntry ? metaEntry.date : file.lastModified ? new Date(file.lastModified) : null;
+        const metaSource = metaEntry ? metaEntry.source : 'arquivo';
+
         if (refDate && !isNaN(refDate.getTime())) {
           const y = refDate.getFullYear();
           const m = String(refDate.getMonth() + 1).padStart(2, '0');
@@ -1822,7 +1836,7 @@
 
           config.startDate = `${y}-${m}-${d}`;
           config.startTime = `${hh}:${mm}`;
-          msg += ` Data/hora sugerida: ${d}/${m}/${y} às ${hh}:${mm}.`;
+          msg += ` Data/hora (${metaSource}): ${d}/${m}/${y} às ${hh}:${mm}.`;
         }
 
         videoExtractStatus.textContent = msg;

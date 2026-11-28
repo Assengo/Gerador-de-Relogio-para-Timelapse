@@ -342,19 +342,9 @@
                 Exportação Rápida (Tempo real)
               </button>
             </div>
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-export-fps="30"
-                class="export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300">
-                30 fps (Padrão)
-              </button>
-              <button type="button" data-export-fps="60"
-                class="export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
-                60 fps (Fluido)
-              </button>
-              <button type="button" data-export-fps="120"
-                class="export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
-                120 fps (Ultra)
-              </button>
+            <div id="exportFpsInfo"
+              class="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-cyan-300 text-center">
+              FPS Automático: 30 fps (fundo sólido)
             </div>
           </div>
           <!-- Botões de Ação -->
@@ -1124,6 +1114,8 @@
         isExportingPng: false,
         audioCtx: null,
         mediaElementSource: null,
+        detectedVideoFps: null,
+        detectedVideoFrames: 0,
       };
 
       // ==========================================
@@ -1246,6 +1238,7 @@
       const badgeOpacityRange = document.getElementById('badgeOpacityRange');
       const badgeOpacityValue = document.getElementById('badgeOpacityValue');
       const toggleSafeGuidesBtn = document.getElementById('toggleSafeGuidesBtn');
+      const exportFpsInfo = document.getElementById('exportFpsInfo');
 
       // ==========================================
       // 3. MENSAGENS DE STATUS (SEM alert())
@@ -1734,6 +1727,54 @@
         return null;
       }
 
+      function extractVideoFrameCountFromMoov(moovBuf) {
+        if (!moovBuf || moovBuf.byteLength < 16) return 0;
+        const view = new DataView(moovBuf);
+        const bytes = new Uint8Array(moovBuf);
+        let offset = 8; // pula o cabeçalho do próprio 'moov'
+
+        while (offset + 8 <= moovBuf.byteLength) {
+          let size = view.getUint32(offset, false);
+          const type = String.fromCharCode(
+            bytes[offset + 4],
+            bytes[offset + 5],
+            bytes[offset + 6],
+            bytes[offset + 7]
+          );
+          if (size === 0) size = moovBuf.byteLength - offset;
+          if (size < 8 || offset + size > moovBuf.byteLength) break;
+
+          if (type === 'trak') {
+            const trakSlice = bytes.subarray(offset, offset + size);
+            const trakText = new TextDecoder('latin1').decode(trakSlice);
+            // Garante que estamos lendo a trilha de vídeo ('vide') e não a de áudio
+            if (trakText.includes('vide')) {
+              for (let i = offset; i < offset + size - 16; i++) {
+                if (
+                  bytes[i] === 0x73 &&     // 's'
+                  bytes[i + 1] === 0x74 && // 't'
+                  bytes[i + 2] === 0x74 && // 't'
+                  bytes[i + 3] === 0x73    // 's'
+                ) {
+                  const entryCount = view.getUint32(i + 8, false);
+                  if (entryCount > 0 && entryCount < 100000) {
+                    let totalSamples = 0;
+                    for (let e = 0; e < entryCount; e++) {
+                      const pos = i + 12 + e * 8;
+                      if (pos + 4 > offset + size) break;
+                      totalSamples += view.getUint32(pos, false);
+                    }
+                    if (totalSamples > 0) return totalSamples;
+                  }
+                }
+              }
+            }
+          }
+          offset += size;
+        }
+        return 0;
+      }
+
       async function extractTimestampsFromBinary(file) {
         const quickTimeDates = [];
         const mvhdDates = [];
@@ -1812,7 +1853,8 @@
               ? { date: mvhdDates[0], source: 'mvhd' }
               : null;
 
-        return { entry, hasAudioTrack };
+        const totalVideoFrames = extractVideoFrameCountFromMoov(moovBuf);
+        return { entry, hasAudioTrack, totalVideoFrames };
       }
       async function handleVideoFile(file) {
         if (!file) return;
@@ -1886,6 +1928,19 @@
 
         config.durationSec = Number(Math.max(1, Math.min(300, durationSec)).toFixed(2));
         let msg = `Vídeo carregado como fundo (${config.durationSec.toFixed(2)}s).`;
+        const detectedFps =
+          metaInfo.totalVideoFrames > 0 && durationSec > 0
+            ? metaInfo.totalVideoFrames / durationSec
+            : null;
+
+        if (detectedFps) {
+          runtime.detectedVideoFps = Math.max(15, Math.min(120, Math.round(detectedFps)));
+          runtime.detectedVideoFrames = metaInfo.totalVideoFrames;
+          msg += ` Original: ${runtime.detectedVideoFps} fps (${runtime.detectedVideoFrames} quadros).`;
+        } else {
+          runtime.detectedVideoFps = 30;
+          runtime.detectedVideoFrames = Math.round(durationSec * 30);
+        }
 
         if (metaInfo.hasAudioTrack) {
           config.mode = 'iphone';
@@ -1936,9 +1991,8 @@
       }
       useBgVideoToggle.addEventListener('change', (e) => {
         runtime.useBgVideo = e.target.checked && Boolean(runtime.bgVideo);
-        if (!runtime.isPreviewPlaying && !runtime.isRecording) {
-          drawFrame(runtime.currentProgress);
-        }
+        
+        syncUIWithConfig();
       });
 
       removeBgVideoBtn.addEventListener('click', () => {
@@ -1956,6 +2010,9 @@
         runtime.bgFile = null;
         runtime.bgHasAudio = false;
         runtime.mediaElementSource = null;
+        runtime.detectedVideoFps = null;
+        runtime.detectedVideoFrames = 0;
+        syncUIWithConfig();
         bgVideoControls.classList.add('hidden');
         videoExtractStatus.textContent = 'Vídeo removido. Voltando para o fundo colorido sólido.';
         drawFrame(runtime.currentProgress);
@@ -2710,8 +2767,10 @@
       }
 
       async function exportWithWebCodecs(useVideo, totalDurationSec) {
-        const fps = Number(config.exportFps) || 30;
-        const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
+        const fps = (useVideo && runtime.detectedVideoFps) ? runtime.detectedVideoFps : 30;
+        const totalFrames = (useVideo && runtime.detectedVideoFrames > 0)
+          ? runtime.detectedVideoFrames
+          : Math.max(1, Math.round(totalDurationSec * fps));
         const frameDurationUs = Math.round(1_000_000 / fps);
 
         let audioMeta = null;
@@ -2895,7 +2954,7 @@
           }
 
           drawFrame(0);
-          const fastFps = Math.min(60, Number(config.exportFps) || 30);
+          const fastFps = Math.min(60, (useVideo && runtime.detectedVideoFps) ? runtime.detectedVideoFps : 30);
           const stream = canvas.captureStream(fastFps);
           if (useVideo && runtime.bgHasAudio) {
             try {
@@ -3176,12 +3235,12 @@
             : 'export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
         });
 
-        document.querySelectorAll('.export-fps-btn').forEach((b) => {
-          const active = Number(b.dataset.exportFps) === (Number(config.exportFps) || 30);
-          b.className = active
-            ? 'export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300'
-            : 'export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
-        });
+        if (runtime.useBgVideo && runtime.detectedVideoFps) {
+          exportFpsInfo.textContent = `Exportação Automática: ${runtime.detectedVideoFps} fps • ${runtime.detectedVideoFrames} quadros (igual ao original)`;
+        } else {
+          const estFrames = Math.max(1, Math.round((Number(config.durationSec) || 1) * 30));
+          exportFpsInfo.textContent = `Exportação Automática: 30 fps • ${estFrames} quadros (fundo sólido)`;
+        }
 
         // Tamanho e posição vertical
         fontSizeRange.value = config.fontScale;

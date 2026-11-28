@@ -330,16 +330,32 @@
               </button>
             </div>
           </div>
-          <!-- Modo de Exportação -->
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-export-mode="quality"
-              class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
-              Qualidade Máxima (30 fps cravados)
-            </button>
-            <button type="button" data-export-mode="fast"
-              class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
-              Exportação Rápida (Tempo real)
-            </button>
+          <!-- Modo de Exportação e FPS -->
+          <div class="space-y-2">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-export-mode="quality"
+                class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+                Qualidade Máxima (Quadro a quadro)
+              </button>
+              <button type="button" data-export-mode="fast"
+                class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                Exportação Rápida (Tempo real)
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-export-fps="30"
+                class="export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300">
+                30 fps (Padrão)
+              </button>
+              <button type="button" data-export-fps="60"
+                class="export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                60 fps (Fluido)
+              </button>
+              <button type="button" data-export-fps="120"
+                class="export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                120 fps (Ultra)
+              </button>
+            </div>
           </div>
           <!-- Botões de Ação -->
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
@@ -1027,6 +1043,7 @@
           badgeOpacity: 85,
           showSafeGuides: false,
           exportMode: 'quality', // 'quality' | 'fast'
+          exportFps: 30, // 30 | 60 | 120
 
         };
       }
@@ -2614,10 +2631,11 @@
         drawFrame(0);
       }
 
-      function seekVideoExact(videoEl, targetTime) {
+      function seekVideoExact(videoEl, targetTime, fps = 30) {
         return new Promise((resolve) => {
-          // Aponta levemente para dentro do quadro (+8ms) para não cair na borda entre dois frames
-          const safeTime = Math.max(0, Math.min(targetTime + 0.008, Math.max(0, (videoEl.duration || 0) - 0.001)));
+          // Aponta 25% para dentro do quadro atual (funciona em 30, 60 e 120 fps sem pular frame)
+          const nudge = Math.min(0.008, (1 / fps) * 0.25);
+          const safeTime = Math.max(0, Math.min(targetTime + nudge, Math.max(0, (videoEl.duration || 0) - 0.001)));
 
           const finishAfterPaint = () => {
             // Garante que a GPU do iPhone já atualizou a textura do vídeo antes do drawImage
@@ -2692,7 +2710,7 @@
       }
 
       async function exportWithWebCodecs(useVideo, totalDurationSec) {
-        const fps = 30;
+        const fps = Number(config.exportFps) || 30;
         const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
         const frameDurationUs = Math.round(1_000_000 / fps);
 
@@ -2731,11 +2749,14 @@
           },
         });
 
+        const codecProfile = fps >= 120 ? 'avc1.640033' : fps >= 60 ? 'avc1.64002a' : 'avc1.640028';
+        const targetBitrate = fps >= 120 ? 22_000_000 : fps >= 60 ? 14_000_000 : 8_000_000;
+
         encoder.configure({
-          codec: 'avc1.640028', // H.264 High Profile (compatível com iPhone/TikTok/CapCut)
+          codec: codecProfile, // Level 4.0 (30fps), 4.2 (60fps) ou 5.1 (120fps)
           width: canvas.width,
           height: canvas.height,
-          bitrate: 8_000_000,
+          bitrate: targetBitrate,
           framerate: fps,
         });
 
@@ -2753,7 +2774,7 @@
           const progress = totalFrames > 1 ? i / (totalFrames - 1) : 1;
 
           if (useVideo) {
-            await seekVideoExact(runtime.bgVideo, timeSec);
+            await seekVideoExact(runtime.bgVideo, timeSec, fps);
           }
 
           drawFrame(progress);
@@ -2763,7 +2784,7 @@
             duration: frameDurationUs,
           });
 
-          encoder.encode(frame, { keyFrame: i % 60 === 0 });
+          encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
           frame.close();
 
           // Evita estourar a fila de memória no iPhone
@@ -2874,7 +2895,8 @@
           }
 
           drawFrame(0);
-          const stream = canvas.captureStream(30);
+          const fastFps = Math.min(60, Number(config.exportFps) || 30);
+          const stream = canvas.captureStream(fastFps);
           if (useVideo && runtime.bgHasAudio) {
             try {
               if (!runtime.audioCtx) {
@@ -3152,6 +3174,13 @@
           b.className = active
             ? 'export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
             : 'export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
+        });
+
+        document.querySelectorAll('.export-fps-btn').forEach((b) => {
+          const active = Number(b.dataset.exportFps) === (Number(config.exportFps) || 30);
+          b.className = active
+            ? 'export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300'
+            : 'export-fps-btn py-1.5 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
         });
 
         // Tamanho e posição vertical
@@ -3437,6 +3466,14 @@
       document.querySelectorAll('.export-mode-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           config.exportMode = btn.dataset.exportMode;
+          syncUIWithConfig();
+          persistState();
+        });
+      });
+
+      document.querySelectorAll('.export-fps-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          config.exportFps = Number(btn.dataset.exportFps) || 30;
           syncUIWithConfig();
           persistState();
         });

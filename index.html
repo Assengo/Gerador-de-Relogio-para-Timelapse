@@ -8,6 +8,8 @@
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MP4 Muxer para exportação quadro a quadro sem perda de frames (WebCodecs) -->
+  <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1629,34 +1631,84 @@
       // ==========================================
       // 7. LEITOR LOCAL DE VÍDEO (.MOV / .MP4)
       // ==========================================
-      async function extractTimestampsFromBinary(file) {
-        const foundDates = [];
-        const chunkStart = Math.min(file.size, 256 * 1024);
-        const chunkEnd = Math.min(file.size, 512 * 1024);
-        const slices = [file.slice(0, chunkStart)];
-        if (file.size > chunkStart) {
-          slices.push(file.slice(Math.max(chunkStart, file.size - chunkEnd), file.size));
+      async function findMoovBuffer(file) {
+        let offset = 0;
+        const headerSize = 16;
+
+        while (offset < file.size) {
+          const headBuf = await file.slice(offset, offset + headerSize).arrayBuffer();
+          if (headBuf.byteLength < 8) break;
+          const view = new DataView(headBuf);
+          let boxSize = view.getUint32(0, false);
+          const boxType = String.fromCharCode(
+            view.getUint8(4),
+            view.getUint8(5),
+            view.getUint8(6),
+            view.getUint8(7)
+          );
+
+          if (boxSize === 1 && headBuf.byteLength >= 16) {
+            boxSize = Number(view.getBigUint64(8, false));
+          } else if (boxSize === 0) {
+            boxSize = file.size - offset;
+          }
+
+          if (boxSize < 8) break;
+
+          if (boxType === 'moov') {
+            // Lê o bloco moov completo (onde ficam creationdate e mvhd)
+            const safeLen = Math.min(boxSize, 8 * 1024 * 1024);
+            return await file.slice(offset, offset + safeLen).arrayBuffer();
+          }
+
+          offset += boxSize;
         }
+        return null;
+      }
 
-        const isoRegex = /\b(20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?)\b/g;
+      async function extractTimestampsFromBinary(file) {
+        const quickTimeDates = [];
+        const mvhdDates = [];
 
-        for (const slice of slices) {
+        const moovBuf = await findMoovBuffer(file);
+        const buffersToScan = moovBuf
+          ? [moovBuf]
+          : [
+            await file.slice(0, Math.min(file.size, 512 * 1024)).arrayBuffer(),
+            await file.slice(Math.max(0, file.size - 1024 * 1024), file.size).arrayBuffer(),
+          ];
+
+        const isoRegex = /(20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?)/g;
+
+        for (const buf of buffersToScan) {
           try {
-            const buf = await slice.arrayBuffer();
             const bytes = new Uint8Array(buf);
             const view = new DataView(buf);
-
-            // 1. Tenta ler texto ISO (ex: QuickTime creationdate do iPhone)
             const text = new TextDecoder('latin1').decode(buf);
+
+            // 1. Prioridade máxima: tag com.apple.quicktime.creationdate (início exato no iPhone)
+            const qtKeyIdx = text.indexOf('creationdate');
+            if (qtKeyIdx !== -1) {
+              const nearText = text.slice(qtKeyIdx, qtKeyIdx + 400);
+              const qtMatch = nearText.match(isoRegex);
+              if (qtMatch && qtMatch[0]) {
+                let raw = qtMatch[0];
+                if (/[+-]\d{4}$/.test(raw)) raw = raw.slice(0, -2) + ':' + raw.slice(-2);
+                const parsed = new Date(raw);
+                if (!isNaN(parsed.getTime())) quickTimeDates.push(parsed);
+              }
+            }
+
+            // Também coleta outras strings ISO dentro do moov caso a tag tenha outro nome
             let match;
             while ((match = isoRegex.exec(text)) !== null) {
               let raw = match[1];
               if (/[+-]\d{4}$/.test(raw)) raw = raw.slice(0, -2) + ':' + raw.slice(-2);
               const parsed = new Date(raw);
-              if (!isNaN(parsed.getTime())) foundDates.push(parsed);
+              if (!isNaN(parsed.getTime())) quickTimeDates.push(parsed);
             }
 
-            // 2. Tenta ler o cabeçalho binário 'mvhd' (padrão MP4/MOV: segundos desde 01/01/1904)
+            // 2. Segunda opção: cabeçalho binário 'mvhd' (creation_time em UTC desde 01/01/1904)
             for (let i = 0; i < bytes.length - 20; i++) {
               if (
                 bytes[i] === 0x6d &&     // 'm'
@@ -1671,11 +1723,10 @@
                 } else if (version === 1 && i + 16 < bytes.length) {
                   macSeconds = Number(view.getBigUint64(i + 8, false));
                 }
-                // Converte de época 1904 para Unix (1970)
                 const unixMs = (macSeconds - 2082844800) * 1000;
                 const d = new Date(unixMs);
                 if (d.getFullYear() >= 2015 && d.getFullYear() <= 2035) {
-                  foundDates.push(d);
+                  mvhdDates.push(d);
                 }
               }
             }
@@ -1683,10 +1734,11 @@
             console.warn('Falha ao ler metadados:', e);
           }
         }
-        foundDates.sort((a, b) => a.getTime() - b.getTime());
-        return foundDates;
-      }
 
+        if (quickTimeDates.length > 0) return [quickTimeDates[0]];
+        if (mvhdDates.length > 0) return [mvhdDates[0]];
+        return [];
+      }
       async function handleVideoFile(file) {
         if (!file) return;
         hideStatus();
@@ -2451,19 +2503,141 @@
         drawFrame(0);
       }
 
+      function seekVideoExact(videoEl, targetTime) {
+        return new Promise((resolve) => {
+          const safeTime = Math.max(0, Math.min(targetTime, Math.max(0, (videoEl.duration || 0) - 0.001)));
+          if (Math.abs(videoEl.currentTime - safeTime) < 0.002 && videoEl.readyState >= 2) {
+            resolve();
+            return;
+          }
+          const timer = setTimeout(() => {
+            videoEl.onseeked = null;
+            resolve();
+          }, 1500);
+
+          videoEl.onseeked = () => {
+            clearTimeout(timer);
+            videoEl.onseeked = null;
+            resolve();
+          };
+          videoEl.currentTime = safeTime;
+        });
+      }
+
+      async function exportWithWebCodecs(useVideo, totalDurationSec) {
+        const fps = 30;
+        const totalFrames = Math.max(1, Math.round(totalDurationSec * fps));
+        const frameDurationUs = Math.round(1_000_000 / fps);
+
+        const muxer = new Mp4Muxer.Muxer({
+          target: new Mp4Muxer.ArrayBufferTarget(),
+          video: {
+            codec: 'avc',
+            width: canvas.width,
+            height: canvas.height,
+          },
+          fastStart: 'in-memory',
+        });
+
+        let encoderError = null;
+        const encoder = new VideoEncoder({
+          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+          error: (e) => {
+            encoderError = e;
+          },
+        });
+
+        encoder.configure({
+          codec: 'avc1.640028', // H.264 High Profile (compatível com iPhone/TikTok/CapCut)
+          width: canvas.width,
+          height: canvas.height,
+          bitrate: 8_000_000,
+          framerate: fps,
+        });
+
+        if (useVideo) {
+          runtime.bgVideo.pause();
+          runtime.bgVideo.loop = false;
+        }
+
+        const startPerf = performance.now();
+
+        for (let i = 0; i < totalFrames; i++) {
+          if (runtime.recordingCancelled || encoderError) break;
+
+          const timeSec = i / fps;
+          const progress = totalFrames > 1 ? i / (totalFrames - 1) : 1;
+
+          if (useVideo) {
+            await seekVideoExact(runtime.bgVideo, timeSec);
+          }
+
+          drawFrame(progress);
+
+          const frame = new VideoFrame(canvas, {
+            timestamp: i * frameDurationUs,
+            duration: frameDurationUs,
+          });
+
+          encoder.encode(frame, { keyFrame: i % 60 === 0 });
+          frame.close();
+
+          // Evita estourar a fila de memória no iPhone
+          while (encoder.encodeQueueSize > 4 && !runtime.recordingCancelled && !encoderError) {
+            await new Promise((r) => setTimeout(r, 8));
+          }
+
+          if (i % 4 === 0 || i === totalFrames - 1) {
+            const pct = Math.round(((i + 1) / totalFrames) * 100);
+            const elapsedSec = (performance.now() - startPerf) / 1000;
+            const estRem = i > 0 ? Math.max(0, Math.ceil((elapsedSec / (i + 1)) * (totalFrames - i - 1))) : Math.ceil(totalDurationSec);
+            recordingProgressBar.style.width = `${pct}%`;
+            recordingTimeRemaining.textContent = `Quadro ${i + 1}/${totalFrames} • ~${estRem}s`;
+            await new Promise((r) => setTimeout(r, 0));
+          }
+        }
+
+        if (encoderError) throw encoderError;
+
+        if (runtime.recordingCancelled) {
+          try { encoder.close(); } catch (_) { }
+          finishRecordingCleanup();
+          showStatus('Exportação cancelada.', 'warning');
+          return;
+        }
+
+        await encoder.flush();
+        encoder.close();
+        muxer.finalize();
+
+        const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+        if (runtime.lastBlobUrl) URL.revokeObjectURL(runtime.lastBlobUrl);
+        const blobUrl = URL.createObjectURL(blob);
+        runtime.lastBlobUrl = blobUrl;
+
+        const filename = buildFilename('mp4');
+        runtime.lastBlob = blob;
+        runtime.lastFilename = filename;
+        const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+        if (!isIOS) {
+          triggerDownload(blobUrl, filename);
+        }
+
+        resultVideo.src = blobUrl;
+        downloadAgainBtn.href = blobUrl;
+        downloadAgainBtn.download = filename;
+        resultMeta.textContent = `${filename} • ${sizeMB} MB • MP4 ${totalFrames} quadros (${canvas.width}×${canvas.height})`;
+        resultSection.classList.remove('hidden');
+
+        finishRecordingCleanup();
+        showStatus(`Vídeo exportado quadro a quadro (${totalFrames} frames sem perdas) como "${filename}"!`, 'success');
+        resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
       async function startVideoRecording() {
         hideStatus();
-        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
-          showStatus('Seu navegador não suporta exportação direta de vídeo. Use Safari atualizado, Chrome ou Edge.', 'error');
-          return;
-        }
-
-        const mimeType = getSupportedMimeType();
-        if (mimeType === null) {
-          showStatus('Nenhum codec de vídeo compatível foi encontrado neste navegador.', 'error');
-          return;
-        }
-
         stopPreviewAnimation();
         runtime.isRecording = true;
         runtime.recordingCancelled = false;
@@ -2478,28 +2652,40 @@
 
         recordingProgressBox.classList.remove('hidden');
         recordingProgressBar.style.width = '0%';
-        recordingTimeRemaining.textContent = `Restante: ${Math.ceil(totalDurationSec)}s`;
+        recordingTimeRemaining.textContent = `Preparando...`;
+
+        // 1. Tenta exportação quadro a quadro (WebCodecs + Mp4Muxer) — zero perda de quadros
+        if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof Mp4Muxer !== 'undefined') {
+          try {
+            await exportWithWebCodecs(useVideo, totalDurationSec);
+            return;
+          } catch (err) {
+            console.warn('WebCodecs indisponível ou falhou, usando MediaRecorder:', err);
+          }
+        }
+
+        // 2. Fallback: MediaRecorder tradicional
+        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+          finishRecordingCleanup();
+          showStatus('Seu navegador não suporta exportação direta de vídeo. Use Safari atualizado, Chrome ou Edge.', 'error');
+          return;
+        }
+
+        const mimeType = getSupportedMimeType();
+        if (mimeType === null) {
+          finishRecordingCleanup();
+          showStatus('Nenhum codec de vídeo compatível foi encontrado neste navegador.', 'error');
+          return;
+        }
 
         try {
-          // 1. Prepara o vídeo no início exato (0.00s) antes de começar a gravar
           if (useVideo) {
             runtime.bgVideo.loop = false;
             runtime.bgVideo.pause();
-            if (runtime.bgVideo.currentTime > 0.02) {
-              await new Promise((resolve) => {
-                const t = setTimeout(resolve, 1000);
-                runtime.bgVideo.onseeked = () => {
-                  clearTimeout(t);
-                  runtime.bgVideo.onseeked = null;
-                  resolve();
-                };
-                runtime.bgVideo.currentTime = 0;
-              });
-            }
+            await seekVideoExact(runtime.bgVideo, 0);
           }
 
           drawFrame(0);
-          // 2. Máxima qualidade equilibrada para o hardware do iPhone (8 Mbps)
           const stream = canvas.captureStream(30);
           const options = { videoBitsPerSecond: 8000000 };
           if (mimeType) options.mimeType = mimeType;
@@ -2570,16 +2756,6 @@
             }, 150);
           }
 
-          function updateProgressUI(now, progress) {
-            if (now - lastUiUpdate > 200) {
-              lastUiUpdate = now;
-              const pct = Math.round(progress * 100);
-              const remSec = Math.max(0, Math.ceil(totalDurationSec * (1 - progress)));
-              recordingProgressBar.style.width = `${pct}%`;
-              recordingTimeRemaining.textContent = `Restante: ${remSec}s (${pct}%)`;
-            }
-          }
-
           function recordTick(now) {
             if (!runtime.isRecording || runtime.recordingCancelled) return;
             const progress = useVideo
@@ -2590,7 +2766,14 @@
               : now - startPerf >= totalDurationMs;
 
             drawFrame(progress);
-            updateProgressUI(now, progress);
+
+            if (now - lastUiUpdate > 200) {
+              lastUiUpdate = now;
+              const pct = Math.round(progress * 100);
+              const remSec = Math.max(0, Math.ceil(totalDurationSec * (1 - progress)));
+              recordingProgressBar.style.width = `${pct}%`;
+              recordingTimeRemaining.textContent = `Restante: ${remSec}s (${pct}%)`;
+            }
 
             if (!finished) {
               runtime.animFrameId = requestAnimationFrame(recordTick);

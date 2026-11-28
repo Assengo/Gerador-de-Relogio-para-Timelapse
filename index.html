@@ -2062,6 +2062,16 @@
       }
 
       function updateCanvasDimensions() {
+        if (runtime.useBgVideo && runtime.bgVideo && runtime.bgVideo.videoWidth && runtime.bgVideo.videoHeight) {
+          // Garante dimensões pares (obrigatório para codificação H.264)
+          const vw = runtime.bgVideo.videoWidth - (runtime.bgVideo.videoWidth % 2);
+          const vh = runtime.bgVideo.videoHeight - (runtime.bgVideo.videoHeight % 2);
+          canvas.width = vw;
+          canvas.height = vh;
+          resolutionBadge.textContent = `${vw} × ${vh} (Original)`;
+          return;
+        }
+
         if (config.aspect === 'horizontal') {
           canvas.width = 1920;
           canvas.height = 1080;
@@ -2808,8 +2818,13 @@
           },
         });
 
-        const codecProfile = fps >= 120 ? 'avc1.640033' : fps >= 60 ? 'avc1.64002a' : 'avc1.640028';
-        const targetBitrate = fps >= 120 ? 22_000_000 : fps >= 60 ? 14_000_000 : 8_000_000;
+        const is4K = Math.max(canvas.width, canvas.height) >= 2560;
+        const codecProfile = is4K
+          ? (fps >= 60 ? 'avc1.640034' : 'avc1.640033') // Level 5.2 (4K60) ou 5.1 (4K30)
+          : (fps >= 120 ? 'avc1.640033' : fps >= 60 ? 'avc1.64002a' : 'avc1.640028');
+        const targetBitrate = is4K
+          ? (fps >= 60 ? 40_000_000 : 25_000_000)
+          : (fps >= 120 ? 22_000_000 : fps >= 60 ? 14_000_000 : 8_000_000);
 
         encoder.configure({
           codec: codecProfile, // Level 4.0 (30fps), 4.2 (60fps) ou 5.1 (120fps)

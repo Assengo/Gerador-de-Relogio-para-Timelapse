@@ -480,6 +480,7 @@
             </label>
             <select id="iphoneSpeedSelect"
               class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer">
+              <option value="1">1x — Tempo Real (Vídeo Normal)</option>
               <option value="15" selected>15x — iPhone (2s de vídeo = 30s reais)</option>
               <option value="30">30x — iPhone (2s de vídeo = 1 min real)</option>
               <option value="60">60x — iPhone (1s de vídeo = 1 min real)</option>
@@ -1680,6 +1681,7 @@ btn.addEventListener('click', () => {
       async function extractTimestampsFromBinary(file) {
         const quickTimeDates = [];
         const mvhdDates = [];
+        let hasAudioTrack = false;
 
         const moovBuf = await findMoovBuffer(file);
         const buffersToScan = moovBuf
@@ -1696,6 +1698,7 @@ btn.addEventListener('click', () => {
             const bytes = new Uint8Array(buf);
             const view = new DataView(buf);
             const text = new TextDecoder('latin1').decode(buf);
+            if (text.includes('soun')) hasAudioTrack = true;
 
             // 1. Prioridade máxima: tag com.apple.quicktime.creationdate (início exato no iPhone)
             const qtKeyIdx = text.indexOf('creationdate');
@@ -1746,9 +1749,14 @@ btn.addEventListener('click', () => {
           }
         }
 
-        if (quickTimeDates.length > 0) return [{ date: quickTimeDates[0], source: 'QuickTime' }];
-        if (mvhdDates.length > 0) return [{ date: mvhdDates[0], source: 'mvhd' }];
-        return [];
+        const entry =
+          quickTimeDates.length > 0
+            ? { date: quickTimeDates[0], source: 'QuickTime' }
+            : mvhdDates.length > 0
+              ? { date: mvhdDates[0], source: 'mvhd' }
+              : null;
+
+        return { entry, hasAudioTrack };
       }
       async function handleVideoFile(file) {
         if (!file) return;
@@ -1797,7 +1805,7 @@ btn.addEventListener('click', () => {
           };
         });
 
-        const [durationSec, metaDates] = await Promise.all([
+        const [durationSec, metaInfo] = await Promise.all([
           videoReadyPromise,
           extractTimestampsFromBinary(file),
         ]);
@@ -1823,7 +1831,17 @@ btn.addEventListener('click', () => {
         config.durationSec = Number(Math.max(1, Math.min(300, durationSec)).toFixed(2));
         let msg = `Vídeo carregado como fundo (${config.durationSec.toFixed(2)}s).`;
 
-        const metaEntry = metaDates.length > 0 ? metaDates[0] : null;
+        if (metaInfo.hasAudioTrack) {
+          config.mode = 'iphone';
+          config.speedPreset = '1';
+          msg += ' Vídeo normal detectado (1x).';
+        } else if (config.speedPreset === '1') {
+          config.mode = 'iphone';
+          config.speedPreset = '15';
+          msg += ' Timelapse detectado (15x).';
+        }
+
+        const metaEntry = metaInfo.entry;
         const refDate = metaEntry ? metaEntry.date : file.lastModified ? new Date(file.lastModified) : null;
         const metaSource = metaEntry ? metaEntry.source : 'arquivo';
 

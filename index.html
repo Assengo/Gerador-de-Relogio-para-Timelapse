@@ -1155,13 +1155,16 @@
         detectedVideoFps: null,
         detectedVideoFrames: 0,
         wakeLock: null,
+        originalMetaAtoms: [],
       };
 
       // ==========================================
       // 2. REFERÊNCIAS DO DOM
       // ==========================================
       const canvas = document.getElementById('clockCanvas');
-      const ctx = canvas.getContext('2d', { alpha: false });
+      const ctx =
+        canvas.getContext('2d', { alpha: false, colorSpace: 'display-p3' }) ||
+        canvas.getContext('2d', { alpha: false });
 
       const autoSaveDot = document.getElementById('autoSaveDot');
       const autoSaveText = document.getElementById('autoSaveText');
@@ -1825,7 +1828,31 @@
         }
         return 0;
       }
+function extractMetadataAtomsFromMoov(moovBuf) {
+        if (!moovBuf || moovBuf.byteLength < 16) return [];
+        const view = new DataView(moovBuf);
+        const bytes = new Uint8Array(moovBuf);
+        const atoms = [];
+        let offset = 8; // pula o cabeçalho do 'moov'
 
+        while (offset + 8 <= moovBuf.byteLength) {
+          let size = view.getUint32(offset, false);
+          const type = String.fromCharCode(
+            bytes[offset + 4],
+            bytes[offset + 5],
+            bytes[offset + 6],
+            bytes[offset + 7]
+          );
+          if (size === 0) size = moovBuf.byteLength - offset;
+          if (size < 8 || offset + size > moovBuf.byteLength) break;
+
+          if (type === 'meta' || type === 'udta') {
+            atoms.push(new Uint8Array(moovBuf.slice(offset, offset + size)));
+          }
+          offset += size;
+        }
+        return atoms;
+      }
       async function extractTimestampsFromBinary(file) {
         const quickTimeDates = [];
         const mvhdDates = [];
@@ -1905,7 +1932,8 @@
               : null;
 
         const totalVideoFrames = extractVideoFrameCountFromMoov(moovBuf);
-        return { entry, hasAudioTrack, totalVideoFrames };
+        const metaAtoms = extractMetadataAtomsFromMoov(moovBuf);
+        return { entry, hasAudioTrack, totalVideoFrames, metaAtoms };
       }
       async function handleVideoFile(file) {
         if (!file) return;
@@ -1970,6 +1998,7 @@
         runtime.bgVideo = videoEl;
         runtime.bgVideoUrl = videoUrl;
         runtime.useBgVideo = true;
+        runtime.originalMetaAtoms = metaInfo.metaAtoms || [];
         useBgVideoToggle.checked = true;
         bgVideoControls.classList.remove('hidden');
 
@@ -2063,6 +2092,7 @@
         runtime.mediaElementSource = null;
         runtime.detectedVideoFps = null;
         runtime.detectedVideoFrames = 0;
+        runtime.originalMetaAtoms = [];
         syncUIWithConfig();
         bgVideoControls.classList.add('hidden');
         videoExtractStatus.textContent = 'Vídeo removido. Voltando para o fundo colorido sólido.';
@@ -2214,6 +2244,8 @@
             const drawH = vh * scale;
             const offsetX = (w - drawW) / 2;
             const offsetY = (h - drawH) / 2;
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(runtime.bgVideo, offsetX, offsetY, drawW, drawH);
           }
         }
@@ -2923,7 +2955,44 @@
         await audioEncoder.flush();
         audioEncoder.close();
       }
+function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
+        if (!metaAtoms || metaAtoms.length === 0) return mp4Buffer;
+        const src = new Uint8Array(mp4Buffer);
+        const view = new DataView(mp4Buffer);
+        let offset = 0;
+        let moovOffset = -1;
+        let moovSize = 0;
 
+        while (offset + 8 <= src.byteLength) {
+          let size = view.getUint32(offset, false);
+          const type = String.fromCharCode(src[offset + 4], src[offset + 5], src[offset + 6], src[offset + 7]);
+          if (size === 0) size = src.byteLength - offset;
+          if (size < 8 || offset + size > src.byteLength) break;
+          if (type === 'moov') {
+            moovOffset = offset;
+            moovSize = size;
+            break;
+          }
+          offset += size;
+        }
+
+        // Só injeta se o 'moov' estiver no final do arquivo (mantém offsets intactos)
+        if (moovOffset === -1 || moovOffset + moovSize !== src.byteLength) return mp4Buffer;
+
+        const extraBytes = metaAtoms.reduce((acc, a) => acc + a.byteLength, 0);
+        const out = new Uint8Array(src.byteLength + extraBytes);
+        out.set(src, 0);
+
+        let writePos = src.byteLength;
+        for (const atom of metaAtoms) {
+          out.set(atom, writePos);
+          writePos += atom.byteLength;
+        }
+
+        const outView = new DataView(out.buffer);
+        outView.setUint32(moovOffset, moovSize + extraBytes, false);
+        return out.buffer;
+      }
       async function exportWithWebCodecs(useVideo, totalDurationSec) {
         const fps = (useVideo && runtime.detectedVideoFps) ? runtime.detectedVideoFps : 30;
         const totalFrames = (useVideo && runtime.detectedVideoFrames > 0)
@@ -2947,15 +3016,56 @@
           }
         }
 
+        const is4K = Math.max(canvas.width, canvas.height) >= 2560;
+
+        // Tenta HEVC (H.265) primeiro — mesmo codec nativo do iPhone — com fallback para H.264
+        const hevcCandidate = is4K
+          ? (fps >= 60 ? 'hvc1.1.6.L156.B0' : 'hvc1.1.6.L153.B0')
+          : (fps >= 60 ? 'hvc1.1.6.L123.B0' : 'hvc1.1.6.L120.B0');
+        const avcCandidate = is4K
+          ? (fps >= 60 ? 'avc1.640034' : 'avc1.640033')
+          : (fps >= 120 ? 'avc1.640033' : fps >= 60 ? 'avc1.64002a' : 'avc1.640028');
+
+        let useHevc = false;
+        let selectedCodec = avcCandidate;
+        if (typeof VideoEncoder.isConfigSupported === 'function') {
+          try {
+            const support = await VideoEncoder.isConfigSupported({
+              codec: hevcCandidate,
+              width: canvas.width,
+              height: canvas.height,
+              framerate: fps,
+            });
+            if (support && support.supported) {
+              useHevc = true;
+              selectedCodec = hevcCandidate;
+            }
+          } catch (_) { }
+        }
+
+        // Bitrate máximo (qualidade transparente)
+        const baseBitrate = is4K
+          ? (fps >= 60 ? 80_000_000 : 55_000_000)
+          : (fps >= 120 ? 45_000_000 : fps >= 60 ? 35_000_000 : 28_000_000);
+
+        let targetBitrate = baseBitrate;
+        if (useVideo && runtime.bgFile && totalDurationSec > 0) {
+          const originalBps = (runtime.bgFile.size * 8) / totalDurationSec;
+          const mult = useHevc ? 1.25 : 1.8;
+          const maxCap = is4K ? 100_000_000 : 50_000_000;
+          targetBitrate = Math.min(maxCap, Math.max(baseBitrate, Math.round(originalBps * mult)));
+        }
+
+        const hasOrigMeta = useVideo && runtime.originalMetaAtoms && runtime.originalMetaAtoms.length > 0;
         const muxer = new Mp4Muxer.Muxer({
           target: new Mp4Muxer.ArrayBufferTarget(),
           video: {
-            codec: 'avc',
+            codec: useHevc ? 'hevc' : 'avc',
             width: canvas.width,
             height: canvas.height,
           },
           ...(audioMeta ? { audio: audioMeta } : {}),
-          fastStart: 'in-memory',
+          fastStart: hasOrigMeta ? false : 'in-memory',
         });
 
         let encoderError = null;
@@ -2966,19 +3076,13 @@
           },
         });
 
-        const is4K = Math.max(canvas.width, canvas.height) >= 2560;
-        const codecProfile = is4K
-          ? (fps >= 60 ? 'avc1.640034' : 'avc1.640033') // Level 5.2 (4K60) ou 5.1 (4K30)
-          : (fps >= 120 ? 'avc1.640033' : fps >= 60 ? 'avc1.64002a' : 'avc1.640028');
-        const targetBitrate = is4K
-          ? (fps >= 60 ? 40_000_000 : 25_000_000)
-          : (fps >= 120 ? 22_000_000 : fps >= 60 ? 14_000_000 : 8_000_000);
-
         encoder.configure({
-          codec: codecProfile, // Level 4.0 (30fps), 4.2 (60fps) ou 5.1 (120fps)
+          codec: selectedCodec,
           width: canvas.width,
           height: canvas.height,
           bitrate: targetBitrate,
+          bitrateMode: 'variable',
+          latencyMode: 'quality',
           framerate: fps,
         });
 
@@ -3041,7 +3145,10 @@
         }
         muxer.finalize();
 
-        const blob = new Blob([muxer.target.buffer], { type: 'video/mp4' });
+        const finalBuffer = hasOrigMeta
+          ? injectMetadataIntoMp4(muxer.target.buffer, runtime.originalMetaAtoms)
+          : muxer.target.buffer;
+        const blob = new Blob([finalBuffer], { type: 'video/mp4' });
         if (runtime.lastBlobUrl) URL.revokeObjectURL(runtime.lastBlobUrl);
         const blobUrl = URL.createObjectURL(blob);
         runtime.lastBlobUrl = blobUrl;
@@ -3139,7 +3246,8 @@
               console.warn('Não foi possível capturar áudio no modo rápido:', audioErr);
             }
           }
-          const options = { videoBitsPerSecond: 8000000 };
+          const fastBitrate = Math.max(canvas.width, canvas.height) >= 2560 ? 35_000_000 : 18_000_000;
+          const options = { videoBitsPerSecond: fastBitrate };
           if (mimeType) options.mimeType = mimeType;
 
           const recorder = new MediaRecorder(stream, options);

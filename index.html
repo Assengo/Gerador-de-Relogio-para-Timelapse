@@ -172,36 +172,51 @@
           </span>
         </div>
 
-        <!-- Botões de ação de modelos -->
-        <div class="flex flex-wrap items-center gap-2">
+        <!-- Botões de ação de modelos (limpo com menu de opções) -->
+        <div class="flex items-center gap-1.5">
           <button id="openNewModelBtn" type="button"
             class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
             </svg>
-            <span>Salvar como Novo</span>
+            <span>Novo</span>
           </button>
 
           <button id="updateModelBtn" type="button"
             class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition"
             title="Sobrescreve o modelo selecionado com as configurações atuais">
-            Atualizar Modelo
+            Salvar
           </button>
 
-          <button id="renameModelBtn" type="button"
-            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
-            Renomear
-          </button>
+          <!-- Menu de opções (Renomear / Duplicar / Excluir) -->
+          <div id="modelMoreWrapper" class="hidden relative">
+            <button id="modelMoreBtn" type="button"
+              class="p-1.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 hover:border-zinc-700 transition"
+              title="Mais opções do modelo" aria-label="Mais opções do modelo">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="5" r="1.8"></circle>
+                <circle cx="12" cy="12" r="1.8"></circle>
+                <circle cx="12" cy="19" r="1.8"></circle>
+              </svg>
+            </button>
 
-          <button id="duplicateModelBtn" type="button"
-            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
-            Duplicar
-          </button>
-
-          <button id="deleteModelBtn" type="button"
-            class="hidden px-2.5 py-1.5 rounded-xl text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 transition">
-            Excluir
-          </button>
+            <div id="modelMoreMenu"
+              class="hidden absolute right-0 mt-1.5 w-36 rounded-xl bg-zinc-900 border border-zinc-800 shadow-2xl py-1 z-40">
+              <button id="renameModelBtn" type="button"
+                class="w-full text-left px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition flex items-center gap-2">
+                <span>Renomear</span>
+              </button>
+              <button id="duplicateModelBtn" type="button"
+                class="w-full text-left px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-800 transition flex items-center gap-2">
+                <span>Duplicar</span>
+              </button>
+              <div class="my-1 border-t border-zinc-800"></div>
+              <button id="deleteModelBtn" type="button"
+                class="w-full text-left px-3 py-2 text-xs font-medium text-red-400 hover:bg-red-500/15 transition flex items-center gap-2">
+                <span>Excluir</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1277,6 +1292,9 @@
       const renameModelBtn = document.getElementById('renameModelBtn');
       const duplicateModelBtn = document.getElementById('duplicateModelBtn');
       const deleteModelBtn = document.getElementById('deleteModelBtn');
+      const modelMoreWrapper = document.getElementById('modelMoreWrapper');
+      const modelMoreBtn = document.getElementById('modelMoreBtn');
+      const modelMoreMenu = document.getElementById('modelMoreMenu');
       const modelActionForm = document.getElementById('modelActionForm');
       const modelActionLabel = document.getElementById('modelActionLabel');
       const modelNameInput = document.getElementById('modelNameInput');
@@ -1522,9 +1540,8 @@
         const activeModel = savedModels.find((m) => m.id === activeModelId);
         const hasActive = Boolean(activeModel);
         updateModelBtn.classList.toggle('hidden', !hasActive);
-        renameModelBtn.classList.toggle('hidden', !hasActive);
-        duplicateModelBtn.classList.toggle('hidden', !hasActive);
-        deleteModelBtn.classList.toggle('hidden', !hasActive);
+        modelMoreWrapper.classList.toggle('hidden', !hasActive);
+        if (!hasActive) modelMoreMenu.classList.add('hidden');
 
         if (hasActive) {
           activeModelBadge.textContent = `Editando: ${activeModel.name}`;
@@ -1574,6 +1591,20 @@
       renameModelBtn.addEventListener('click', () => openModelActionForm('rename'));
       deleteModelBtn.addEventListener('click', () => openModelActionForm('delete'));
       cancelModelActionBtn.addEventListener('click', closeModelActionForm);
+      modelMoreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        modelMoreMenu.classList.toggle('hidden');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!modelMoreWrapper.contains(e.target)) {
+          modelMoreMenu.classList.add('hidden');
+        }
+      });
+
+      [renameModelBtn, duplicateModelBtn, deleteModelBtn].forEach((btn) => {
+        btn.addEventListener('click', () => modelMoreMenu.classList.add('hidden'));
+      });
 
       updateModelBtn.addEventListener('click', () => {
         const idx = savedModels.findIndex((m) => m.id === activeModelId);

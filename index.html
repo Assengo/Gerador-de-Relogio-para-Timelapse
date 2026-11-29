@@ -3165,9 +3165,14 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
         const is4K = Math.max(canvas.width, canvas.height) >= 2560;
 
         // Tenta HEVC (H.265) primeiro — mesmo codec nativo do iPhone — com fallback para H.264
-        const hevcCandidate = is4K
-          ? (fps >= 60 ? 'hvc1.1.6.L156.B0' : 'hvc1.1.6.L153.B0')
-          : (fps >= 60 ? 'hvc1.1.6.L123.B0' : 'hvc1.1.6.L120.B0');
+        const hevcCandidates = is4K
+          ? (fps >= 60
+            ? ['hvc1.1.6.L156.90', 'hvc1.1.6.L156.B0', 'hev1.1.6.L156.B0']
+            : ['hvc1.1.6.L153.90', 'hvc1.1.6.L153.B0', 'hev1.1.6.L153.B0'])
+          : (fps >= 60
+            ? ['hvc1.1.6.L123.90', 'hvc1.1.6.L123.B0', 'hev1.1.6.L123.B0']
+            : ['hvc1.1.6.L120.90', 'hvc1.1.6.L120.B0', 'hev1.1.6.L120.B0']);
+
         const avcCandidate = is4K
           ? (fps >= 60 ? 'avc1.640034' : 'avc1.640033')
           : (fps >= 120 ? 'avc1.640033' : fps >= 60 ? 'avc1.64002a' : 'avc1.640028');
@@ -3175,18 +3180,22 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
         let useHevc = false;
         let selectedCodec = avcCandidate;
         if (typeof VideoEncoder.isConfigSupported === 'function') {
-          try {
-            const support = await VideoEncoder.isConfigSupported({
-              codec: hevcCandidate,
-              width: canvas.width,
-              height: canvas.height,
-              framerate: fps,
-            });
-            if (support && support.supported) {
-              useHevc = true;
-              selectedCodec = hevcCandidate;
-            }
-          } catch (_) { }
+          for (const candidate of hevcCandidates) {
+            try {
+              const support = await VideoEncoder.isConfigSupported({
+                codec: candidate,
+                width: canvas.width,
+                height: canvas.height,
+                framerate: fps,
+                hardwareAcceleration: 'prefer-hardware',
+              });
+              if (support && support.supported) {
+                useHevc = true;
+                selectedCodec = candidate;
+                break;
+              }
+            } catch (_) { }
+          }
         }
 
         // Bitrate para fundo sólido (quando não há vídeo original)
@@ -3314,7 +3323,9 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
         resultVideo.src = blobUrl;
         downloadAgainBtn.href = blobUrl;
         downloadAgainBtn.download = filename;
-        resultMeta.textContent = `${filename} • ${sizeMB} MB • MP4 ${totalFrames} quadros (${canvas.width}×${canvas.height})`;
+        const codecLabel = useHevc ? 'HEVC' : 'H.264';
+        const mbpsLabel = (targetBitrate / 1_000_000).toFixed(1);
+        resultMeta.textContent = `${filename} • ${sizeMB} MB • ${codecLabel} ${mbpsLabel} Mbps • ${totalFrames} quadros (${canvas.width}×${canvas.height})`;
         resultSection.classList.remove('hidden');
 
         finishRecordingCleanup();

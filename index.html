@@ -295,8 +295,8 @@
 
   <!-- Conteúdo Principal -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-    <!-- COLUNA DO MONITOR DE PREVIEW E EXPORTAÇÃO (Topo no Mobile, Direita Sticky no Desktop) -->
-    <section class="lg:col-span-6 xl:col-span-7 space-y-5 order-1 lg:order-2 lg:sticky lg:top-20">
+    <!-- COLUNA DO MONITOR DE PREVIEW E EXPORTAÇÃO (Fixo no Topo no Mobile, Direita Sticky no Desktop) -->
+    <section class="lg:col-span-6 xl:col-span-7 space-y-4 order-1 lg:order-2 sticky top-[57px] lg:top-20 z-20">
       <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
         <!-- Barra superior do Monitor -->
         <div class="px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-900">
@@ -310,6 +310,11 @@
               class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-zinc-700/70 transition"
               title="Mostrar/ocultar margens seguras do TikTok e Reels">
               Guias Reels
+            </button>
+            <button id="undoConfigBtn" type="button" disabled
+              class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700/70 transition disabled:opacity-35 disabled:cursor-not-allowed"
+              title="Desfazer última alteração">
+              ↩ Desfazer
             </button>
           </div>
           <div class="flex items-center gap-2.5 text-xs tabular-nums">
@@ -326,10 +331,10 @@
         </div>
 
         <!-- Área do Canvas -->
-        <div class="studio-grid p-4 sm:p-6 flex items-center justify-center min-h-[260px] sm:min-h-[380px]">
+        <div class="studio-grid p-2.5 sm:p-5 flex items-center justify-center min-h-[160px] lg:min-h-[380px]">
           <div class="relative flex items-center justify-center w-full">
             <canvas id="clockCanvas" width="1080" height="1920"
-              class="max-w-full max-h-[460px] w-auto h-auto rounded-xl shadow-2xl ring-1 ring-zinc-700/80 touch-none cursor-grab active:cursor-grabbing"
+              class="max-w-full max-h-[26vh] lg:max-h-[460px] w-auto h-auto rounded-xl shadow-2xl ring-1 ring-zinc-700/80 touch-none cursor-grab active:cursor-grabbing"
               title="Arraste para mover • Role o mouse ou faça pinça com 2 dedos para redimensionar"></canvas>
           </div>
         </div>
@@ -371,54 +376,56 @@
               </button>
             </div>
           </div>
-          <!-- Modo de Exportação e FPS -->
-          <div class="space-y-2">
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" data-export-mode="quality"
-                class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
-                Qualidade Máxima (Quadro a quadro)
-              </button>
-              <button type="button" data-export-mode="fast"
-                class="export-mode-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
-                Exportação Rápida (Tempo real)
-              </button>
-            </div>
-            <div id="exportFpsInfo"
-              class="px-3 py-1.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] font-mono text-cyan-300 text-center">
-              FPS Automático: 30 fps (fundo sólido)
-            </div>
-          </div>
-          <!-- Botões de Ação -->
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <!-- Botões de Ação (sempre em 1 linha compacta) -->
+          <div class="grid grid-cols-12 gap-2">
             <button id="testAnimBtn" type="button"
-              class="sm:col-span-5 py-3 px-4 rounded-xl font-semibold text-sm bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] text-zinc-100 border border-zinc-700 transition flex items-center justify-center gap-2">
-              <svg id="playIcon" class="w-4 h-4 text-emerald-400" fill="currentColor" viewBox="0 0 24 24">
+              class="col-span-5 py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] text-zinc-100 border border-zinc-700 transition flex items-center justify-center gap-1.5">
+              <svg id="playIcon" class="w-4 h-4 text-emerald-400 shrink-0" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M8 5v14l11-7z"></path>
               </svg>
-              <svg id="pauseIcon" class="w-4 h-4 text-amber-400 hidden" fill="currentColor" viewBox="0 0 24 24">
+              <svg id="pauseIcon" class="w-4 h-4 text-amber-400 hidden shrink-0" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M6 5h4v14H6zm8 0h4v14h-4z"></path>
               </svg>
-              <span id="testAnimLabel">Testar Preview</span>
+              <span id="testAnimLabel" class="truncate">Preview</span>
             </button>
 
             <button id="generateVideoBtn" type="button"
-              class="sm:col-span-5 py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] text-zinc-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              class="col-span-5 py-2.5 px-3 rounded-xl font-bold text-xs sm:text-sm bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] text-zinc-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 12l-4-4m4 4l4-4M4 20h16"></path>
               </svg>
-              <span>Gerar Vídeo</span>
+              <span class="truncate">Gerar Vídeo</span>
             </button>
 
             <button id="downloadPngBtn" type="button" title="Baixar imagem PNG deste frame para testar posicionamento"
-              class="sm:col-span-2 py-3 px-3 rounded-xl font-semibold text-xs bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5">
-              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              class="col-span-2 py-2.5 px-2 rounded-xl font-semibold text-xs bg-zinc-950 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1">
+              <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round"
                   d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z">
                 </path>
               </svg>
-              <span>PNG</span>
+              <span class="hidden sm:inline">PNG</span>
             </button>
           </div>
+
+          <!-- Opções de Exportação (recolhível para não ocupar espaço na tela) -->
+          <details class="group rounded-xl bg-zinc-950/80 border border-zinc-800/90">
+            <summary
+              class="list-none cursor-pointer px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono text-cyan-300 select-none">
+              <span id="exportFpsInfo" class="truncate">FPS Automático: 30 fps (fundo sólido)</span>
+              <span class="text-zinc-500 text-[10px] shrink-0 group-open:rotate-180 transition">▼</span>
+            </summary>
+            <div class="px-3 pb-3 pt-1 grid grid-cols-2 gap-2 border-t border-zinc-800/70">
+              <button type="button" data-export-mode="quality"
+                class="export-mode-btn py-2 px-2.5 rounded-xl text-xs font-semibold border transition bg-emerald-500/15 border-emerald-500/50 text-emerald-300">
+                Qualidade Máxima
+              </button>
+              <button type="button" data-export-mode="fast"
+                class="export-mode-btn py-2 px-2.5 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+                Rápida (Tempo real)
+              </button>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -1265,6 +1272,9 @@
         detectedVideoFrames: 0,
         wakeLock: null,
         originalMetaAtoms: [],
+        isUndoing: false,
+        configHistory: [],
+        lastConfigSnapshot: null,
       };
 
       // ==========================================
@@ -1394,6 +1404,7 @@
       const badgeOpacityRange = document.getElementById('badgeOpacityRange');
       const badgeOpacityValue = document.getElementById('badgeOpacityValue');
       const toggleSafeGuidesBtn = document.getElementById('toggleSafeGuidesBtn');
+      const undoConfigBtn = document.getElementById('undoConfigBtn');
       const exportFpsInfo = document.getElementById('exportFpsInfo');
       const customLabelInput = document.getElementById('customLabelInput');
       const fadeAnimToggle = document.getElementById('fadeAnimToggle');
@@ -1429,6 +1440,13 @@
       // ==========================================
       function persistState() {
         try {
+          const currentSnapshot = JSON.stringify(config);
+          if (!runtime.isUndoing && runtime.lastConfigSnapshot && runtime.lastConfigSnapshot !== currentSnapshot) {
+            runtime.configHistory.push(runtime.lastConfigSnapshot);
+            if (runtime.configHistory.length > 25) runtime.configHistory.shift();
+          }
+          runtime.lastConfigSnapshot = currentSnapshot;
+          if (undoConfigBtn) undoConfigBtn.disabled = runtime.configHistory.length === 0;
           localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(config));
           localStorage.setItem(STORAGE_KEYS.MODELS, JSON.stringify(savedModels));
           if (window.CloudSync && typeof window.CloudSync.saveModels === 'function') {
@@ -4099,6 +4117,19 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
         }
       });
       loadFromStorage();
+      runtime.lastConfigSnapshot = JSON.stringify(config);
+      undoConfigBtn.addEventListener('click', () => {
+        if (runtime.isRecording || runtime.configHistory.length === 0) return;
+        runtime.isUndoing = true;
+        const prev = runtime.configHistory.pop();
+        config = { ...createDefaultConfig(), ...JSON.parse(prev) };
+        runtime.lastConfigSnapshot = JSON.stringify(config);
+        syncUIWithConfig();
+        persistState();
+        runtime.isUndoing = false;
+        undoConfigBtn.disabled = runtime.configHistory.length === 0;
+        showStatus('Última alteração desfeita.', 'info');
+      });
       syncUIWithConfig();
 
       if (document.fonts && document.fonts.ready) {

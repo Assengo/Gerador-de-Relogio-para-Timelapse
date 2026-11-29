@@ -451,15 +451,15 @@
             1. Tempo e Velocidade
           </h2>
         </div>
-        <!-- Tipo de Exibição: Relógio vs Cronômetro vs Regressiva -->
+        <!-- Tipo de Exibição: Cronômetro vs Relógio vs Regressiva -->
         <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-display-type="clock"
-            class="display-type-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300">
-            Relógio
-          </button>
           <button type="button" data-display-type="stopwatch"
-            class="display-type-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+            class="display-type-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300">
             Cronômetro
+          </button>
+          <button type="button" data-display-type="clock"
+            class="display-type-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
+            Relógio
           </button>
           <button type="button" data-display-type="countdown"
             class="display-type-btn py-2 px-2 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200">
@@ -643,6 +643,11 @@
             <span class="text-xs font-medium text-zinc-300">Mostrar segundos (<span
                 class="font-mono text-zinc-400">HH:MM:SS</span>)</span>
             <input id="showSeconds" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+          </label>
+          <label id="showClockWithDateRow"
+            class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80 cursor-pointer select-none">
+            <span class="text-xs font-medium text-zinc-300">Mostrar hora do vídeo ao lado da data</span>
+            <input id="showClockWithDate" type="checkbox" class="w-4 h-4 rounded accent-cyan-400 cursor-pointer" />
           </label>
         </div>
       </div>
@@ -1024,7 +1029,8 @@
       function createDefaultConfig() {
         return {
           mode: 'iphone', // 'iphone' | 'manual' | 'elapsed'
-          displayType: 'clock', // 'clock' | 'stopwatch'
+          displayType: 'stopwatch', // 'clock' | 'stopwatch' | 'countdown'
+          showClockWithDate: false,
           startTime: '20:25',
           durationSec: 18.53,
           speedPreset: '15', // '15' | '30' | '60' | '120' | '240' | '480' | 'calibrate'
@@ -1210,6 +1216,8 @@
       const summaryNextDayBadge = document.getElementById('summaryNextDayBadge');
       const summaryVideoDuration = document.getElementById('summaryVideoDuration');
       const showSecondsCheckbox = document.getElementById('showSeconds');
+      const showClockWithDateRow = document.getElementById('showClockWithDateRow');
+      const showClockWithDateCheckbox = document.getElementById('showClockWithDate');
 
       // Data
       const showDateToggle = document.getElementById('showDateToggle');
@@ -2179,7 +2187,13 @@
           : isStopwatch
             ? formatStopwatchString(elapsedRealSec, bounds.totalSpanSec)
             : formatClockString(currentSec);
-        const dateText = config.showDate ? formatDateString(dayOffset) : '';
+        const realClockText = formatClockString(bounds.startSec + elapsedRealSec);
+        const rawDateText = config.showDate ? formatDateString(dayOffset) : '';
+        const showSubClock = (isStopwatch || isCountdown) && config.showClockWithDate;
+        const dateText = showSubClock
+          ? (rawDateText ? `${realClockText} - ${rawDateText}` : realClockText)
+          : rawDateText;
+        const hasSubLine = Boolean(dateText);
         const labelText = (config.customLabel || '').trim();
 
         const w = canvas.width;
@@ -2231,7 +2245,7 @@
         if (config.fontStyle === 'condensed') baseFontSize *= 1.12;
 
         // Se a data ficar ao lado, reduz levemente a escala base para caber com folga
-        if (config.showDate && config.datePos === 'side') {
+        if (hasSubLine && config.datePos === 'side') {
           baseFontSize *= 0.72;
         }
 
@@ -2283,7 +2297,7 @@
         const dateFontSize = Math.max(18, Math.round(fontSize * (config.dateScale / 100)));
         const dateColor = config.useCustomDateColor ? config.dateColor : config.textColor;
         let dateWidth = 0;
-        if (config.showDate) {
+        if (hasSubLine) {
           ctx.save();
           ctx.font = `600 ${dateFontSize}px ${fontFamily}`;
           dateWidth = ctx.measureText(dateText).width;
@@ -2302,7 +2316,7 @@
         let dateX = anchorX;
         let dateY = anchorY;
 
-        if (config.showDate) {
+        if (hasSubLine) {
           if (config.datePos === 'above') {
             const totalGroupH = fontSize + gapVertical + dateFontSize;
             dateY = anchorY - totalGroupH / 2 + dateFontSize / 2;
@@ -2340,7 +2354,7 @@
           let cy = anchorY;
 
           // Ajusta posição vertical se a data estiver ativada
-          if (config.showDate) {
+          if (hasSubLine) {
             const analogDateGap = Math.round(radius * 0.24);
             if (config.datePos === 'above') {
               dateY = cy - radius - analogDateGap;
@@ -2422,7 +2436,7 @@
           ctx.restore();
 
           // Data (se ativada)
-          if (config.showDate) {
+          if (hasSubLine) {
             ctx.fillStyle = dateColor;
             ctx.font = `600 ${dateFontSize}px ${fontFamily}`;
             applyTextEffect(dateColor, dateFontSize);
@@ -2442,7 +2456,7 @@
             let boxTop = clockY - fontSize * 0.55;
             let boxBottom = clockY + fontSize * 0.55;
 
-            if (config.showDate) {
+            if (hasSubLine) {
               boxLeft = Math.min(boxLeft, dateX - dateWidth / 2);
               boxRight = Math.max(boxRight, dateX + dateWidth / 2);
               boxTop = Math.min(boxTop, dateY - dateFontSize * 0.55);
@@ -2555,7 +2569,7 @@
           }
 
           // 7. Desenha a Data (se ativada)
-          if (config.showDate) {
+          if (hasSubLine) {
             ctx.fillStyle = dateColor;
             ctx.font = `600 ${dateFontSize}px ${fontFamily}`;
             applyTextEffect(dateColor, dateFontSize);
@@ -2567,8 +2581,8 @@
         // Texto Extra / Localização e Barra de Progresso
         const extraBaseY =
           config.badgeStyle === 'analog'
-            ? anchorY + Math.round(Math.min(w, h) * 0.27 * (config.fontScale / 100)) + (config.showDate && config.datePos !== 'above' ? dateFontSize * 2.1 : fontSize * 0.45)
-            : Math.max(clockY + fontSize * 0.62, config.showDate ? dateY + dateFontSize * 0.72 : 0) + fontSize * 0.28;
+            ? anchorY + Math.round(Math.min(w, h) * 0.27 * (config.fontScale / 100)) + (hasSubLine && config.datePos !== 'above' ? dateFontSize * 2.1 : fontSize * 0.45)
+            : Math.max(clockY + fontSize * 0.62, hasSubLine ? dateY + dateFontSize * 0.72 : 0) + fontSize * 0.28;
 
         let nextExtraY = extraBaseY;
 
@@ -2611,9 +2625,9 @@
           ctx.setLineDash([12, 10]);
 
           if (config.aspect === 'vertical') {
-            const topSafe = h * 0.13;
-            const bottomSafe = h * 0.78;
-            const rightSafe = w * 0.84;
+            const topSafe = h * 0.11;
+            const bottomSafe = h * 0.83;
+            const rightSafe = w * 0.86;
             ctx.fillRect(0, 0, w, topSafe);
             ctx.fillRect(0, bottomSafe, w, h - bottomSafe);
             ctx.fillRect(rightSafe, topSafe, w - rightSafe, bottomSafe - topSafe);
@@ -2636,7 +2650,7 @@
           const dur = Math.max(1, Number(config.durationSec) || 1);
           const elapsedSec = clamped * dur;
           simulatedClockBadge.textContent = clockText;
-          if (config.showDate) {
+          if (hasSubLine) {
             simulatedDateBadge.textContent = dateText;
             simulatedDateBadge.classList.remove('hidden');
           } else {
@@ -3251,9 +3265,9 @@
       // 10. SINCRONIZAÇÃO UI <-> CONFIGURAÇÃO
       // ==========================================
       function syncUIWithConfig() {
-        // Tipo de exibição (Relógio vs Cronômetro)
+        // Tipo de exibição (Cronômetro vs Relógio vs Regressiva)
         document.querySelectorAll('.display-type-btn').forEach((b) => {
-          const active = b.dataset.displayType === (config.displayType || 'clock');
+          const active = b.dataset.displayType === (config.displayType || 'stopwatch');
           b.className = active
             ? 'display-type-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-cyan-500/15 border-cyan-500/50 text-cyan-300'
             : 'display-type-btn py-2 px-3 rounded-xl text-xs font-semibold border transition bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200';
@@ -3281,6 +3295,9 @@
         elapsedHoursInput.value = config.elapsedHours;
         elapsedMinutesInput.value = config.elapsedMinutes;
         showSecondsCheckbox.checked = Boolean(config.showSeconds);
+        const isTimerMode = config.displayType === 'stopwatch' || config.displayType === 'countdown';
+        showClockWithDateRow.classList.toggle('hidden', !isTimerMode);
+        showClockWithDateCheckbox.checked = Boolean(config.showClockWithDate);
 
         document.querySelectorAll('.format-btn').forEach((b) => {
           const active = b.dataset.format === config.timeFormat;
@@ -3533,7 +3550,10 @@
         config.showSeconds = e.target.checked;
         onConfigChange();
       });
-
+      showClockWithDateCheckbox.addEventListener('change', (e) => {
+        config.showClockWithDate = e.target.checked;
+        onConfigChange();
+      });
       // Data
       showDateToggle.addEventListener('change', (e) => {
         config.showDate = e.target.checked;

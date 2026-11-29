@@ -2366,7 +2366,7 @@
 
           // Círculo de fundo do relógio (usa a Cor e Opacidade da Plaquinha)
           ctx.save();
-          ctx.globalAlpha = (config.badgeOpacity ?? 85) / 100;
+          ctx.globalAlpha = overlayAlpha * ((config.badgeOpacity ?? 85) / 100);
           ctx.beginPath();
           ctx.arc(cx, cy, radius, 0, Math.PI * 2);
           ctx.fillStyle = config.badgeColor || '#8FA89B';
@@ -2420,12 +2420,12 @@
           // Ponteiro dos Segundos (apenas se "Mostrar segundos" estiver marcado)
           if (config.showSeconds) {
             ctx.lineWidth = Math.max(2, Math.round(radius * 0.018));
-            ctx.globalAlpha = 0.8;
+            ctx.globalAlpha = overlayAlpha * 0.8;
             ctx.beginPath();
             ctx.moveTo(cx, cy);
             ctx.lineTo(cx + Math.cos(secAngle) * (radius * 0.74), cy + Math.sin(secAngle) * (radius * 0.74));
             ctx.stroke();
-            ctx.globalAlpha = 1;
+            ctx.globalAlpha = overlayAlpha;
           }
 
           // Pino central
@@ -2474,7 +2474,7 @@
             ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
             ctx.shadowBlur = Math.round(fontSize * 0.18);
             ctx.shadowOffsetY = Math.round(fontSize * 0.05);
-            ctx.globalAlpha = (config.badgeOpacity ?? 85) / 100;
+            ctx.globalAlpha = overlayAlpha * ((config.badgeOpacity ?? 85) / 100);
 
             if (config.badgeStyle === 'instagram') {
               drawRoundedBox(rectX, rectY, rectW, rectH, Math.round(fontSize * 0.22));
@@ -2528,7 +2528,7 @@
               // Desenha o cartão Flip (parte de cima levemente mais escura, baixo mais clara)
               ctx.save();
               drawRoundedBox(cardX, cardY, cardW, cardH, cardR);
-              ctx.globalAlpha = (config.badgeOpacity ?? 85) / 100;
+              ctx.globalAlpha = overlayAlpha * ((config.badgeOpacity ?? 85) / 100);
               ctx.fillStyle = config.badgeColor || '#5B8A72';
               ctx.fill();
 

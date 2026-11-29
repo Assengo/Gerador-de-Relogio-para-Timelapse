@@ -107,14 +107,19 @@
           </p>
         </div>
       </div>
-
+<div class="flex items-center gap-2 shrink-0">
+        <button id="cloudAuthBtn" type="button"
+          class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition">
+          <span id="cloudAuthDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <span id="cloudAuthText">Entrar (Nuvem)</span>
+        </button>
       <!-- Indicador discreto de Auto-Save -->
       <div id="autoSaveIndicator"
         class="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-full shrink-0 transition">
         <span id="autoSaveDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
         <span id="autoSaveText" class="hidden sm:inline">Salvo automaticamente</span>
         <span class="sm:hidden">Salvo</span>
-      </div>
+      </div></div>
     </div>
   </header>
 
@@ -1319,6 +1324,9 @@
         try {
           localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(config));
           localStorage.setItem(STORAGE_KEYS.MODELS, JSON.stringify(savedModels));
+          if (window.CloudSync && typeof window.CloudSync.saveModels === 'function') {
+            window.CloudSync.saveModels(savedModels);
+          }
           if (activeModelId) {
             localStorage.setItem(STORAGE_KEYS.ACTIVE_MODEL, activeModelId);
           } else {
@@ -3043,17 +3051,19 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
           } catch (_) { }
         }
 
-        // Bitrate máximo (qualidade transparente)
-        const baseBitrate = is4K
-          ? (fps >= 60 ? 80_000_000 : 55_000_000)
-          : (fps >= 120 ? 45_000_000 : fps >= 60 ? 35_000_000 : 28_000_000);
+        // Bitrate para fundo sólido (quando não há vídeo original)
+        const fallbackBitrate = is4K
+          ? (fps >= 60 ? 55_000_000 : 38_000_000)
+          : (fps >= 120 ? 32_000_000 : fps >= 60 ? 22_000_000 : 14_000_000);
 
-        let targetBitrate = baseBitrate;
+        // Quando há vídeo original, acompanha o bitrate real dele (1.05x em HEVC / 1.35x em H.264)
+        let targetBitrate = fallbackBitrate;
         if (useVideo && runtime.bgFile && totalDurationSec > 0) {
           const originalBps = (runtime.bgFile.size * 8) / totalDurationSec;
-          const mult = useHevc ? 1.25 : 1.8;
-          const maxCap = is4K ? 100_000_000 : 50_000_000;
-          targetBitrate = Math.min(maxCap, Math.max(baseBitrate, Math.round(originalBps * mult)));
+          const mult = useHevc ? 1.05 : 1.35;
+          const minFloor = is4K ? 25_000_000 : 10_000_000;
+          const maxCap = is4K ? 80_000_000 : 40_000_000;
+          targetBitrate = Math.min(maxCap, Math.max(minFloor, Math.round(originalBps * mult)));
         }
 
         const hasOrigMeta = useVideo && runtime.originalMetaAtoms && runtime.originalMetaAtoms.length > 0;
@@ -3956,6 +3966,18 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
       // ==========================================
       // 12. INICIALIZAÇÃO
       // ==========================================
+      window.addEventListener('cloud-models-loaded', (e) => {
+        const cloudModels = e.detail;
+        if (Array.isArray(cloudModels) && cloudModels.length > 0) {
+          savedModels = cloudModels;
+          if (!savedModels.some((m) => m.id === activeModelId)) {
+            activeModelId = savedModels[0].id;
+          }
+          localStorage.setItem(STORAGE_KEYS.MODELS, JSON.stringify(savedModels));
+          renderModelsUI();
+          showStatus('Modelos sincronizados da nuvem!', 'success');
+        }
+      });
       loadFromStorage();
       syncUIWithConfig();
 
@@ -3965,6 +3987,101 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
         });
       }
     })();
+  </script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyD1FWLC3TM41e3XGE_9f6J17058Q_0He3g",
+      authDomain: "app-time-lapse.firebaseapp.com",
+      projectId: "app-time-lapse",
+      storageBucket: "app-time-lapse.firebasestorage.app",
+      messagingSenderId: "18316618954",
+      appId: "1:18316618954:web:88045391401cd19a199833",
+      measurementId: "G-JQH2BSWX7H"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const cloudAuthBtn = document.getElementById('cloudAuthBtn');
+    const cloudAuthDot = document.getElementById('cloudAuthDot');
+    const cloudAuthText = document.getElementById('cloudAuthText');
+
+    let currentUser = null;
+    let saveDebounce = null;
+
+    window.CloudSync = {
+      saveModels(models) {
+        if (!currentUser) return;
+        clearTimeout(saveDebounce);
+        saveDebounce = setTimeout(async () => {
+          try {
+            await setDoc(doc(db, 'users', currentUser.uid, 'data', 'presets'), {
+              models,
+              updatedAt: Date.now()
+            });
+          } catch (err) {
+            console.warn('Erro ao salvar modelos na nuvem:', err);
+          }
+        }, 600);
+      }
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        cloudAuthDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        const firstName = (user.displayName || 'Nuvem').split(' ')[0];
+        cloudAuthText.textContent = `${firstName} (Sair)`;
+        try {
+          const snap = await getDoc(doc(db, 'users', user.uid, 'data', 'presets'));
+          if (snap.exists() && Array.isArray(snap.data().models)) {
+            window.dispatchEvent(new CustomEvent('cloud-models-loaded', { detail: snap.data().models }));
+          } else {
+            const localRaw = localStorage.getItem('timelapse_clock_models_v3');
+            if (localRaw) {
+              const localModels = JSON.parse(localRaw);
+              if (Array.isArray(localModels) && localModels.length > 0) {
+                window.CloudSync.saveModels(localModels);
+              }
+            }
+          }
+        } catch (err) {
+          console.warn('Erro ao carregar modelos da nuvem:', err);
+        }
+      } else {
+        cloudAuthDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        cloudAuthText.textContent = 'Entrar (Nuvem)';
+      }
+    });
+
+    cloudAuthBtn.addEventListener('click', async () => {
+      try {
+        if (currentUser) {
+          await signOut(auth);
+        } else {
+          await signInWithPopup(auth, provider);
+        }
+      } catch (err) {
+        console.warn('Erro na autenticação Firebase:', err);
+      }
+    });
   </script>
 </body>
 

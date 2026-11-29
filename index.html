@@ -88,38 +88,55 @@
 <body
   class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
   <!-- Cabeçalho -->
-  <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+  <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/85 backdrop-blur-xl">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <!-- Marca -->
       <div class="flex items-center gap-3 min-w-0">
         <div
-          class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 ring-1 ring-white/15 shrink-0">
           <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9"></circle>
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3.5 2"></path>
           </svg>
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-zinc-50 truncate">
-            Gerador de Relógio para Timelapse
-          </h1>
-          <p class="text-xs text-zinc-400 truncate">
-            Modelos salvos • Data com virada à meia-noite • Overlay HD para TikTok, VN e CapCut
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-zinc-50 truncate">
+              Timelapse Studio
+            </h1>
+            <span
+              class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              4K
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-zinc-400 truncate">
+            Relógio, Cronômetro e Data em qualidade original
           </p>
         </div>
       </div>
-<div class="flex items-center gap-2 shrink-0">
+
+      <!-- Ações (Status + Conta) -->
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div id="autoSaveIndicator"
+          class="flex items-center gap-1.5 text-[11px] text-zinc-400 px-2.5 py-1.5 rounded-lg bg-zinc-900/80 border border-zinc-800/90 transition"
+          title="Alterações salvas automaticamente">
+          <span id="autoSaveDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span id="autoSaveText" class="hidden md:inline">Salvo automaticamente</span>
+          <span class="md:hidden">Salvo</span>
+        </div>
+
         <button id="cloudAuthBtn" type="button"
-          class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-700 transition">
-          <span id="cloudAuthDot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-          <span id="cloudAuthText">Entrar (Nuvem)</span>
+          class="inline-flex items-center gap-2 text-xs font-semibold px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 active:scale-[0.98] text-zinc-100 border border-zinc-700/80 hover:border-zinc-600 shadow-sm transition">
+          <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2"
+            viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z">
+            </path>
+          </svg>
+          <span id="cloudAuthDot" class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+          <span id="cloudAuthText">Entrar</span>
         </button>
-      <!-- Indicador discreto de Auto-Save -->
-      <div id="autoSaveIndicator"
-        class="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-full shrink-0 transition">
-        <span id="autoSaveDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-        <span id="autoSaveText" class="hidden sm:inline">Salvo automaticamente</span>
-        <span class="sm:hidden">Salvo</span>
-      </div></div>
+      </div>
     </div>
   </header>
 
@@ -996,10 +1013,82 @@
     </aside>
   </main>
 
-  <footer class="max-w-7xl mx-auto px-4 sm:px-6 py-6 text-center text-xs text-zinc-500 border-t border-zinc-900 mt-4">
-    Processamento 100% local no navegador • Configurações e modelos salvos automaticamente • Sem marca d'água.
-  </footer>
+  <footer class="border-t border-zinc-800/80 bg-zinc-950/90 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <div
+            class="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3.5 2"></path>
+            </svg>
+          </div>
+          <div class="text-left">
+            <p class="text-xs font-bold text-zinc-200">Gerador de Relógio para Timelapse</p>
+            <p class="text-[11px] text-zinc-500">Seus vídeos nunca saem do dispositivo — apenas os modelos sincronizam na nuvem.</p>
+          </div>
+        </div>
 
+        <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-medium">
+          <span class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-emerald-300">
+            4K • HEVC / H.264
+          </span>
+          <span class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-cyan-300">
+            Sync na Nuvem
+          </span>
+          <span class="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-300">
+            Sem Marca d'Água
+          </span>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-zinc-500">
+        <span>Processamento 100% local via WebCodecs • Preservação de cores Display-P3 e metadados originais.</span>
+        <span class="font-mono text-zinc-600">Timelapse Studio • 2026</span>
+      </div>
+    </div>
+  </footer>
+<!-- Modal de Login / Cadastro (Usuário e Senha) -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-zinc-100">Sincronizar Modelos na Nuvem</h3>
+        <button id="closeAuthModalBtn" type="button" class="text-zinc-400 hover:text-zinc-100 p-1 rounded-lg">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="space-y-1">
+          <label for="authUserInput" class="block text-xs font-medium text-zinc-400">Usuário</label>
+          <input id="authUserInput" type="text" autocomplete="username" placeholder="Ex: joaosilva"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100" />
+        </div>
+
+        <div class="space-y-1">
+          <label for="authPassInput" class="block text-xs font-medium text-zinc-400">Senha (mín. 6 caracteres)</label>
+          <input id="authPassInput" type="password" autocomplete="current-password" placeholder="••••••"
+            class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 focus:outline-none text-sm text-zinc-100" />
+        </div>
+
+        <p id="authErrorMsg" class="hidden text-xs text-red-400 bg-red-950/40 border border-red-500/30 rounded-lg px-3 py-2"></p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button id="authLoginBtn" type="button"
+          class="py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 transition">
+          Entrar
+        </button>
+        <button id="authRegisterBtn" type="button"
+          class="py-2.5 px-3 rounded-xl text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 transition">
+          Criar Conta
+        </button>
+      </div>
+    </div>
+  </div>
   <script>
     /**
      * Gerador de Relógio para Timelapse — Completo
@@ -3988,12 +4077,12 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
       }
     })();
   </script>
-  <script type="module">
+<script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
     import {
       getAuth,
-      GoogleAuthProvider,
-      signInWithPopup,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
@@ -4017,14 +4106,105 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-    const provider = new GoogleAuthProvider();
 
     const cloudAuthBtn = document.getElementById('cloudAuthBtn');
     const cloudAuthDot = document.getElementById('cloudAuthDot');
     const cloudAuthText = document.getElementById('cloudAuthText');
 
+    const authModal = document.getElementById('authModal');
+    const closeAuthModalBtn = document.getElementById('closeAuthModalBtn');
+    const authUserInput = document.getElementById('authUserInput');
+    const authPassInput = document.getElementById('authPassInput');
+    const authErrorMsg = document.getElementById('authErrorMsg');
+    const authLoginBtn = document.getElementById('authLoginBtn');
+    const authRegisterBtn = document.getElementById('authRegisterBtn');
+
     let currentUser = null;
     let saveDebounce = null;
+
+    function toInternalEmail(rawUser) {
+      const clean = (rawUser || '').trim().toLowerCase();
+      if (!clean) return '';
+      if (clean.includes('@')) return clean;
+      const slug = clean.replace(/[^a-z0-9._-]/g, '');
+      return slug ? `${slug}@timelapse.app` : '';
+    }
+
+    function getDisplayUsername(email) {
+      if (!email) return 'Conta';
+      return email.endsWith('@timelapse.app') ? email.replace('@timelapse.app', '') : email.split('@')[0];
+    }
+
+    function showAuthError(msg) {
+      authErrorMsg.textContent = msg;
+      authErrorMsg.classList.remove('hidden');
+    }
+
+    function hideAuthError() {
+      authErrorMsg.classList.add('hidden');
+    }
+
+    function openAuthModal() {
+      hideAuthError();
+      authModal.classList.remove('hidden');
+      setTimeout(() => authUserInput.focus(), 50);
+    }
+
+    function closeAuthModal() {
+      authModal.classList.add('hidden');
+      authPassInput.value = '';
+      hideAuthError();
+    }
+
+    function translateFirebaseError(code) {
+      switch (code) {
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+          return 'Usuário ou senha incorretos.';
+        case 'auth/email-already-in-use':
+          return 'Este usuário já existe. Clique em "Entrar" ou escolha outro nome.';
+        case 'auth/weak-password':
+          return 'A senha precisa ter pelo menos 6 caracteres.';
+        case 'auth/invalid-email':
+          return 'Use apenas letras, números, ponto ou hífen no usuário.';
+        case 'auth/operation-not-allowed':
+          return 'Ative "E-mail/senha" no Console do Firebase (Authentication > Método de login).';
+        default:
+          return 'Não foi possível autenticar. Tente novamente.';
+      }
+    }
+
+    async function handleAuth(isRegister) {
+      hideAuthError();
+      const email = toInternalEmail(authUserInput.value);
+      const password = authPassInput.value;
+
+      if (!email) {
+        showAuthError('Digite um nome de usuário válido.');
+        return;
+      }
+      if (!password || password.length < 6) {
+        showAuthError('A senha deve ter pelo menos 6 caracteres.');
+        return;
+      }
+
+      authLoginBtn.disabled = true;
+      authRegisterBtn.disabled = true;
+      try {
+        if (isRegister) {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+        closeAuthModal();
+      } catch (err) {
+        showAuthError(translateFirebaseError(err.code));
+      } finally {
+        authLoginBtn.disabled = false;
+        authRegisterBtn.disabled = false;
+      }
+    }
 
     window.CloudSync = {
       saveModels(models) {
@@ -4047,8 +4227,8 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
       currentUser = user;
       if (user) {
         cloudAuthDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        const firstName = (user.displayName || 'Nuvem').split(' ')[0];
-        cloudAuthText.textContent = `${firstName} (Sair)`;
+        const username = getDisplayUsername(user.email);
+        cloudAuthText.textContent = `${username} • Sair`;
         try {
           const snap = await getDoc(doc(db, 'users', user.uid, 'data', 'presets'));
           if (snap.exists() && Array.isArray(snap.data().models)) {
@@ -4067,20 +4247,26 @@ function injectMetadataIntoMp4(mp4Buffer, metaAtoms) {
         }
       } else {
         cloudAuthDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
-        cloudAuthText.textContent = 'Entrar (Nuvem)';
+        cloudAuthText.textContent = 'Fazer login';
       }
     });
 
     cloudAuthBtn.addEventListener('click', async () => {
-      try {
-        if (currentUser) {
-          await signOut(auth);
-        } else {
-          await signInWithPopup(auth, provider);
-        }
-      } catch (err) {
-        console.warn('Erro na autenticação Firebase:', err);
+      if (currentUser) {
+        await signOut(auth);
+      } else {
+        openAuthModal();
       }
+    });
+
+    closeAuthModalBtn.addEventListener('click', closeAuthModal);
+    authModal.addEventListener('click', (e) => {
+      if (e.target === authModal) closeAuthModal();
+    });
+    authLoginBtn.addEventListener('click', () => handleAuth(false));
+    authRegisterBtn.addEventListener('click', () => handleAuth(true));
+    authPassInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') handleAuth(false);
     });
   </script>
 </body>
